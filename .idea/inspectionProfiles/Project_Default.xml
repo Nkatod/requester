@@ -1,0 +1,49 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="pytest-blockage" />
+          <option value="x5d-monitoring" />
+          <option value="x5d-tools" />
+          <option value="x5d-web" />
+          <option value="x5d-redis" />
+          <option value="x5d-kafka" />
+          <option value="redis" />
+          <option value="cashews" />
+          <option value="fastapi" />
+          <option value="orjson" />
+          <option value="pydantic" />
+          <option value="pydantic-settings" />
+          <option value="uvicorn" />
+          <option value="aiohttp" />
+          <option value="arq" />
+          <option value="backoff" />
+          <option value="deepdiff" />
+          <option value="elasticsearch" />
+          <option value="elasticsearch-dsl" />
+          <option value="propcache" />
+          <option value="markdown" />
+          <option value="openpyxl" />
+          <option value="typer" />
+          <option value="python-multipart" />
+          <option value="httpx" />
+          <option value="asgi-lifespan" />
+          <option value="mimesis" />
+          <option value="pyjwt" />
+          <option value="pytest" />
+          <option value="pytest-asyncio" />
+          <option value="pytest-mock" />
+          <option value="pytest-cov" />
+          <option value="pytest-freezegun" />
+          <option value="pytest-lazy-fixture" />
+          <option value="schemathesis" />
+          <option value="hypothesis" />
+          <option value="aiokafka" />
+          <option value="pytest-lazy-fixtures" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>
