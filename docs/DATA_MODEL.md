@@ -1,0 +1,461 @@
+# Модель данных и форматы хранения
+
+> Реализация моделей — T-004, хранилище — T-017, импорт/экспорт Postman — T-021/T-060.
+> Любое изменение формата файлов = новая версия схемы + миграция (§9) + обновление этого документа.
+
+## 1. Общие соглашения
+
+- Идентификаторы — UUID v4 строкой (`"3f2a9c1e-…"`).
+- Время — ISO 8601 в UTC (`"2026-12-13T19:48:00Z"`).
+- Ключи JSON — `snake_case`. Значения перечислений — строки в нижнем регистре.
+- Порядок ключей в файлах стабильный (порядок полей модели), отступ 2 пробела, UTF-8 без BOM, `\n` в конце файла — чтобы диффы в git были чистыми.
+- Поля со значением по умолчанию в файл не пишутся (`exclude_defaults`), кроме `schema`, `id`, `name`, `kind`.
+- Неизвестные поля из импорта Postman сохраняются в `extras: dict` и возвращаются при экспорте (без потерь).
+- Модели pydantic v2 изменяемые (UI редактирует копии `model_copy(deep=True)`), `extra="forbid"` для наших файлов.
+
+## 2. Модели
+
+### 2.1 Коллекция и элементы
+
+```
+Collection
+  schema: "requester.collection/1"
+  id: str
+  name: str
+  description: str = ""                 # Markdown
+  auth: Auth = Auth(type="noauth")
+  scripts: list[Script] = []
+  variables: list[Variable] = []        # переменные коллекции (initial values)
+  items: list[Folder | Request] = []    # дискриминатор: kind
+  extras: dict = {}
+
+Folder
+  kind: "folder"
+  id, name, description
+  auth: Auth = Auth(type="inherit")
+  scripts: list[Script] = []
+  items: list[Folder | Request] = []
+  extras: dict = {}
+
+Request
+  kind: "request"
+  id, name, description
+  method: str = "GET"                   # верхний регистр; допускается произвольный метод
+  url: Url
+  headers: list[Header] = []
+  disabled_auto_headers: list[str] = [] # имена авто-заголовков, отключённых пользователем (в нижнем регистре)
+  body: Body = Body()
+  auth: Auth = Auth(type="inherit")
+  scripts: list[Script] = []
+  settings: RequestSettings = RequestSettings()
+  examples: list[Example] = []
+  extras: dict = {}
+```
+
+### 2.2 URL, параметры, заголовки
+
+```
+Url
+  raw: str                              # как в строке URL, с {{vars}}; включает только enabled query-параметры
+  query: list[QueryParam] = []          # источник истины для query, включая выключенные
+  path_variables: list[PathVariable] = []
+
+QueryParam:   key: str, value: str | None, description: str = "", enabled: bool = True
+              # value=None означает "?flag" без "=" (Postman различает "?a" и "?a=")
+PathVariable: key: str, value: str = "", description: str = ""
+Header:       key: str, value: str, description: str = "", enabled: bool = True
+```
+
+Инварианты (обеспечивает `core.urlkit`):
+- `raw` = база + `?` + enabled-параметры из `query` в их порядке (+ `#fragment`, если был).
+- При ручном редактировании `raw` список `query` пересобирается: enabled-параметры — из `raw`, выключенные — сохраняются на прежних позициях.
+- `path_variables` = все сегменты пути вида `:name` (в порядке появления); значения старых переменных с тем же именем сохраняются.
+
+### 2.3 Тело
+
+Как в Postman, данные всех режимов хранятся одновременно — переключение режима их не теряет.
+
+```
+Body
+  mode: "none" | "raw" | "urlencoded" | "formdata" | "binary" = "none"
+  raw: str = ""
+  raw_language: "text" | "json" | "xml" | "html" | "javascript" = "json"
+  urlencoded: list[KeyValue] = []
+  formdata: list[FormField] = []
+  binary_src: str | None = None         # путь к файлу (относительный — от рабочей папки, см. настройки)
+
+KeyValue:  key, value, description = "", enabled = True
+FormField: key, type: "text" | "file" = "text",
+           value: str = "",             # для text
+           src: list[str] = [],         # для file: один или несколько путей
+           content_type: str | None = None,
+           description = "", enabled = True
+```
+
+### 2.4 Авторизация
+
+Конфигурации всех типов хранятся одновременно (переключение типа в UI не теряет значения).
+
+```
+Auth
+  type: "noauth" | "inherit" | "basic" | "bearer" | "apikey" | "digest" | "oauth2"
+        | "oauth1" | "awsv4" | "ntlm" | "jwt" | "unsupported"
+  configs: dict[str, dict[str, str | bool | int]] = {}
+  raw_postman: dict | None = None       # для type="unsupported": исходный объект auth из Postman
+```
+
+Поля конфигураций по типам (имена совпадают с ключами Postman там, где возможно):
+
+| Тип | Поля |
+|---|---|
+| `basic` | `username`, `password` |
+| `bearer` | `token` |
+| `apikey` | `key`, `value`, `in`: `header` \| `query` |
+| `digest` | `username`, `password`, `realm`, `nonce`, `algorithm`, `qop`, `nonce_count`, `client_nonce`, `opaque`, `disable_retry` |
+| `oauth2` | `token_name`, `grant_type` (`authorization_code` \| `authorization_code_pkce` \| `implicit` \| `password` \| `client_credentials`), `auth_url`, `access_token_url`, `refresh_token_url`, `callback_url`, `use_browser`, `client_id`, `client_secret`, `scope`, `state`, `code_challenge_method`, `code_verifier`, `client_authentication` (`header` \| `body`), `username`, `password`, `header_prefix`, `add_token_to` (`header` \| `url`), `auto_refresh`, `extra_auth_params`, `extra_token_params` |
+| `oauth1`, `awsv4`, `ntlm`, `jwt` | см. T-085 |
+
+Секретные поля (`password`, `token`, `client_secret`, `value` у apikey и т. п.) при сохранении могут содержать `{{var}}`; литеральные секреты разрешены (как в Postman), но в UI предлагается вынести их в secret-переменную.
+
+### 2.5 Скрипты
+
+```
+Script
+  event: "prerequest" | "postresponse"
+  language: "python" | "javascript"     # javascript — только импортированные из Postman, не выполняются
+  code: str = ""
+  enabled: bool = True                  # импортированные JS-скрипты — False
+```
+
+### 2.6 Переменные и окружения
+
+```
+Variable
+  key: str
+  value: str = ""                       # INITIAL value (хранится в файле, можно шарить)
+  type: "default" | "secret" = "default"
+  enabled: bool = True
+  description: str = ""
+
+Environment
+  schema: "requester.environment/1"
+  id, name
+  variables: list[Variable] = []
+  extras: dict = {}
+
+Globals
+  schema: "requester.globals/1"
+  variables: list[Variable] = []
+```
+
+Current values хранятся отдельно — в `.local/state.json` (обычные) и в keyring (secret), см. §4.
+
+### 2.7 Настройки запроса
+
+```
+RequestSettings                        # None = взять значение из настроек приложения
+  http_version: "auto" | "http1" | "http2" = "auto"
+  verify_ssl: bool | None = None
+  follow_redirects: bool | None = None
+  follow_original_method: bool = False
+  follow_authorization_header: bool = False
+  remove_referer_on_redirect: bool = False
+  encode_url: bool = True
+  disable_cookie_jar: bool = False
+  max_redirects: int = 10
+  timeout_ms: int | None = None        # 0 = без таймаута
+```
+
+### 2.8 Примеры (Examples)
+
+```
+Example
+  id, name
+  request: ExampleRequest               # method, url (Url), headers, body — снимок
+  response: ExampleResponse             # status, reason, headers: list[Header], body: str, body_language
+```
+
+### 2.9 Данные выполнения (не пишутся в воркспейс, кроме истории)
+
+```
+PreparedRequest
+  method, url (финальная строка), headers: list[tuple[str, str]], body: BodyPayload,
+  auto_headers: list[AutoHeader(name, value, enabled)], unresolved_variables: list[str],
+  auth_source: str | None               # "Collection 'Petstore'" — для подсказки в UI
+
+ResponseData
+  status: int, reason: str, http_version: str
+  headers: list[tuple[str, str]]        # порядок и дубликаты сохраняются
+  body: bytes | None, body_file: str | None   # большой ответ/Send and Download — во временный файл
+  body_size: int, body_size_compressed: int | None, headers_size: int
+  content_type: str | None, charset: str | None
+  timings: Timings
+  network: NetworkInfo
+  redirects: list[RedirectHop]          # url, status, headers каждого шага
+  request_sent: SentRequest             # что реально ушло: метод, URL, все заголовки, превью тела
+  cookies: list[CookieData]             # из Set-Cookie этого ответа
+
+Timings (мс, None = неизвестно)
+  prepare, dns, tcp, tls, request_sent, waiting (TTFB), download, process, total
+
+NetworkInfo
+  http_version, local_address, remote_address, tls_version, cipher,
+  cert_subject_cn, cert_issuer_cn, cert_valid_from, cert_valid_to, cert_san: list[str]
+
+TestResult:      name, status: "passed" | "failed" | "skipped", message: str | None, source: str
+ScriptLog:       level: "log" | "info" | "warn" | "error", text: str, source: str, line: int | None
+ExecutionResult: response: ResponseData | None, error: TransportError | None,
+                 tests: list[TestResult], logs: list[ScriptLog], script_errors: list[ScriptErrorInfo],
+                 variable_changes: VariableChanges, skipped: bool
+```
+
+### 2.10 Настройки приложения (`settings.json`)
+
+```
+AppSettings
+  schema: "requester.settings/1"
+  general:
+    request_timeout_ms: int = 0                 # 0 = без таймаута (как в Postman)
+    max_response_size_mb: int = 50              # больше — не загружать (ошибка TOO_LARGE)
+    max_display_size_mb: int = 10               # больше — не показывать в редакторе, предложить сохранить
+    verify_ssl: bool = True
+    follow_redirects: bool = True
+    send_no_cache_header: bool = True
+    trim_keys_values: bool = False
+    working_directory: str | None = None        # для относительных путей файлов в form-data/binary
+    allow_reading_outside_working_dir: bool = True
+    preview_tabs: bool = True
+    autosave_drafts: bool = True
+    script_timeout_ms: int = 10000
+  editor:
+    font_family: str = "Cascadia Mono"          # запасные: Consolas, monospace
+    font_size: int = 12
+    indent_size: int = 2
+    indent_with_tabs: bool = False
+    auto_close_brackets: bool = True
+    word_wrap_response: bool = False
+  appearance:
+    theme: "dark" | "light" | "system" = "dark"
+    ui_font_size: int = 13
+    two_pane: bool = False
+    language: str = "en"
+  proxy:
+    use_system_proxy: bool = True
+    respect_env_vars: bool = True               # HTTP_PROXY / HTTPS_PROXY / NO_PROXY
+    custom_enabled: bool = False
+    custom_types: list["http" | "https"] = ["http", "https"]
+    custom_host: str = "", custom_port: int = 8080
+    custom_auth_enabled: bool = False, custom_username: str = ""   # пароль — в keyring
+    bypass: list[str] = []
+    pac_url: str | None = None                  # T-086
+  certificates:
+    use_os_trust_store: bool = True
+    extra_ca_files: list[str] = []
+    client_certs: list[ClientCert]              # host, port | None, crt_path, key_path, pfx_path; пароль — в keyring
+  history:
+    enabled: bool = True
+    max_entries: int = 5000
+    max_age_days: int = 90
+    save_response_body: bool = True
+    max_body_kb: int = 256
+  console:
+    max_entries: int = 5000
+  ui:                                           # состояние окна, пишет приложение
+    geometry: str | None, splitters: dict[str, list[int]], sidebar_page: str, sidebar_collapsed: bool
+  recent_workspaces: list[str] = []
+  last_workspace: str | None = None
+```
+
+## 3. Воркспейс на диске
+
+```
+<workspace>/
+  requester.workspace.json        {"schema": "requester.workspace/1", "id", "name", "created_at",
+                                   "collections_order": [id, ...], "environments_order": [id, ...]}
+  collections/
+    petstore-api--3f2a9c1e.json   # <slug имени>--<первые 8 символов id>.json
+  environments/
+    dev--8b12aa03.json
+    prod--1c4f00de.json
+  globals.json
+  .local/                         # не для git; внутри собственный .gitignore со строкой "*"
+    state.json                    # активное окружение, current values, раскрытые узлы дерева
+    session.json                  # открытые вкладки и черновики (T-046)
+    cookies.json                  # cookie jar (T-016)
+    history.sqlite                # история (T-018)
+    oauth_tokens.json             # метаданные токенов; значения — в keyring (T-056/T-058)
+    runs/<collection-id>/<timestamp>.json   # результаты прогонов (T-070)
+    trash/                        # удалённые элементы (T-087)
+```
+
+- Переименование коллекции меняет имя файла (slug), id остаётся.
+- Воркспейс можно положить в git целиком: `.local/` исключается автоматически, секретов в файлах нет.
+
+Пример файла коллекции:
+
+```json
+{
+  "schema": "requester.collection/1",
+  "id": "3f2a9c1e-5b7d-4c1a-9a51-0d7f3e2b8c10",
+  "name": "Petstore API",
+  "description": "Demo API",
+  "auth": {"type": "bearer", "configs": {"bearer": {"token": "{{token}}"}}},
+  "variables": [
+    {"key": "baseUrl", "value": "https://petstore.example.com/v1"}
+  ],
+  "items": [
+    {
+      "kind": "folder",
+      "id": "b1c2d3e4-0000-4000-8000-000000000001",
+      "name": "pets",
+      "items": [
+        {
+          "kind": "request",
+          "id": "b1c2d3e4-0000-4000-8000-000000000002",
+          "name": "Get pet",
+          "method": "GET",
+          "url": {
+            "raw": "{{baseUrl}}/pets/:id?limit=10",
+            "query": [
+              {"key": "limit", "value": "10"},
+              {"key": "debug", "value": "true", "enabled": false}
+            ],
+            "path_variables": [{"key": "id", "value": "42"}]
+          },
+          "headers": [{"key": "Accept", "value": "application/json"}]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`.local/state.json`:
+
+```json
+{
+  "schema": "requester.local-state/1",
+  "active_environment_id": "8b12aa03-…",
+  "current_values": {
+    "globals": {"userId": "7"},
+    "environment:8b12aa03-…": {"baseUrl": "http://localhost:8080"},
+    "collection:3f2a9c1e-…": {"token": "<в keyring, если secret>"}
+  },
+  "tree_expanded": ["3f2a9c1e-…", "b1c2d3e4-…"],
+  "cookie_allowlist": ["example.com"]
+}
+```
+
+## 4. Переменные
+
+### 4.1 Области видимости (узкая побеждает)
+
+```
+Global  <  Collection  <  Environment  <  Data (итерация раннера)  <  Local (только на время выполнения)
+```
+
+- Выключенная переменная (`enabled=false`) считается отсутствующей.
+- Значение переменной = **current value**, если оно задано, иначе **initial value**.
+- Скрипты читают и пишут current values. Initial value меняется только явно: в редакторе или кнопкой **Persist** («current → initial»). **Reset** — «initial → current».
+- Current values обычных переменных — в `.local/state.json`; secret-переменных — в keyring (после T-058; до этого — тоже в `.local`).
+- Local-переменные (`pm.variables.set`) временные: живут одно выполнение запроса при одиночной отправке или весь прогон раннера (как в Postman), на диск не пишутся.
+
+### 4.2 Правила резолва
+
+- Синтаксис `{{name}}`. Имя — любые символы, кроме `{` и `}`; пробелы не обрезаются (как в Postman).
+- Значения могут содержать другие переменные — резолв рекурсивный, глубина ≤ 10; цикл → оставить как есть + предупреждение.
+- Неразрешённая переменная остаётся в тексте буквально и попадает в `unresolved_variables`.
+- Динамические переменные `{{$name}}` генерируют новое значение при каждом вхождении.
+- Где применяется резолв: URL, ключи и значения query, значения path-переменных, ключи и значения заголовков, raw-тело, ключи и значения urlencoded/form-data, пути файлов в form-data и binary, все поля auth. В настройках запроса резолва нет.
+
+### 4.3 Динамические переменные
+
+Реализуются средствами stdlib (без Faker); словари — в `resources/`.
+
+Обязательные (T-011): `$guid`, `$randomUUID`, `$timestamp` (Unix, сек), `$isoTimestamp`, `$randomInt` (0–1000), `$randomBoolean`, `$randomAlphaNumeric`, `$randomHexadecimal`, `$randomIP`, `$randomIPV6`, `$randomEmail`, `$randomFirstName`, `$randomLastName`, `$randomFullName`, `$randomUserName`, `$randomPhoneNumber`, `$randomUrl`, `$randomWord`, `$randomLoremSentence`, `$randomColor`.
+
+Желательные: `$randomMACAddress`, `$randomPassword`, `$randomLocale`, `$randomUserAgent`, `$randomSemver`, `$randomNamePrefix`, `$randomNameSuffix`, `$randomExampleEmail`, `$randomCity`, `$randomStreetName`, `$randomStreetAddress`, `$randomCountry`, `$randomCountryCode`, `$randomLatitude`, `$randomLongitude`, `$randomHexColor`, `$randomDomainName`, `$randomDomainWord`, `$randomWords`, `$randomLoremWord`, `$randomLoremParagraph`, `$randomDateFuture`, `$randomDatePast`, `$randomDateRecent`, `$randomPrice`, `$randomCurrencyCode`, `$randomJobTitle`, `$randomCompanyName`, `$randomFileName`, `$randomFileExt`, `$randomMimeType`, `$randomProtocol`, `$randomAbbreviation`.
+
+Каждая переменная имеет описание и пример — для автодополнения.
+
+## 5. Cookies (`.local/cookies.json`)
+
+```json
+{"schema": "requester.cookies/1",
+ "cookies": [{"name": "sid", "value": "abc", "domain": "example.com", "host_only": true,
+              "path": "/", "expires": "2027-01-01T00:00:00Z", "secure": true,
+              "http_only": true, "same_site": "Lax", "created_at": "…"}]}
+```
+
+## 6. История (`.local/history.sqlite`)
+
+```sql
+PRAGMA journal_mode = WAL;
+CREATE TABLE history (
+  id                     TEXT PRIMARY KEY,
+  created_at             TEXT NOT NULL,       -- ISO UTC
+  method                 TEXT NOT NULL,
+  url                    TEXT NOT NULL,       -- резолвленный URL (секреты замаскированы)
+  url_template           TEXT NOT NULL,       -- с {{vars}}
+  status                 INTEGER,             -- NULL при ошибке
+  error_kind             TEXT,
+  error_message          TEXT,
+  duration_ms            REAL,
+  response_size          INTEGER,
+  collection_id          TEXT,
+  request_id             TEXT,
+  environment_id         TEXT,
+  request_json           TEXT NOT NULL,       -- снимок Request (секреты замаскированы)
+  response_headers_json  TEXT,
+  response_body          BLOB,                -- усечено до history.max_body_kb
+  response_body_truncated INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX ix_history_created ON history(created_at DESC);
+CREATE INDEX ix_history_url ON history(url);
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схемы
+```
+
+## 7. Секреты (keyring)
+
+- Сервис: `Requester/<workspace-id>` (для настроек приложения — `Requester/app`).
+- Ключ: `<scope>:<owner-id>:<name>`, например `env:8b12aa03-…:token`, `oauth2:<auth-config-id>:access_token`, `proxy:password`, `clientcert:<id>:passphrase`.
+- Если keyring недоступен — запасное файловое хранилище `.local/secrets.json` с предупреждением в UI (T-058).
+
+## 8. Маппинг Postman v2.1 → Requester
+
+| Postman v2.1 | Requester | Примечание |
+|---|---|---|
+| `info._postman_id` | `Collection.id` | невалидный UUID → новый id, исходный — в `extras` |
+| `info.name`, `info.description` | `name`, `description` | description бывает строкой или `{content, type}` |
+| `info.schema` | — | определяет версию импортёра (v2.0 / v2.1) |
+| `item[]` с вложенным `item[]` | `Folder` | |
+| `item[]` с `request` | `Request` | `request` может быть строкой (URL) — тогда GET |
+| `request.method` | `method` | |
+| `request.url` (строка или `{raw, protocol, host[], port, path[], query[], variable[], hash}`) | `url.raw`, `url.query`, `url.path_variables` | `raw` пересобирается urlkit-ом при расхождении |
+| `url.query[].disabled` | `QueryParam.enabled = not disabled` | |
+| `url.variable[]` | `path_variables` | |
+| `request.header[]` `{key, value, disabled, description}` | `headers` | header может быть строкой `"Key: Value"` (v2.0) |
+| `body.mode = raw`, `body.options.raw.language` | `mode="raw"`, `raw_language` | |
+| `body.urlencoded[]` | `urlencoded` | |
+| `body.formdata[]` `{key, value, type, src, contentType, disabled}` | `formdata` | `src` бывает строкой или массивом |
+| `body.file.src` | `binary_src` | |
+| `body.graphql` `{query, variables}` | `mode="raw"`, `raw_language="json"`, тело `{"query": …, "variables": …}` | + предупреждение в отчёте импорта |
+| `body.disabled` | `mode="none"` | |
+| `auth` `{type, <type>: [{key, value, type}]}` | `Auth(type, configs[type] = {key: value})` | неизвестный тип → `unsupported` + `raw_postman` |
+| `auth.type = "noauth"` | `noauth` | отсутствие `auth` у запроса/папки → `inherit`; у коллекции → `noauth` |
+| `event[]` `{listen: prerequest \| test, script: {exec[], type}}` | `Script(event = prerequest \| postresponse, language="javascript", code="\n".join(exec), enabled=False)` | маркер `// [requester-python]` → восстановить Python (см. T-060) |
+| `variable[]` (коллекции) | `Collection.variables` | `value` → initial value; `disabled` → `enabled=False` |
+| `item.response[]` | `examples` | `originalRequest` → `request` |
+| `protocolProfileBehavior` | `RequestSettings` | `followRedirects`, `followOriginalHttpMethod`, `followAuthorizationHeader`, `strictSSL` → `verify_ssl`, `maxRedirects`, `disableUrlEncoding` → `encode_url = not …`, `disableCookies`, `removeRefererHeaderOnRedirect`; прочее — в `extras` |
+| Environment `{id, name, values[{key, value, type, enabled}], _postman_variable_scope: "environment"}` | `Environment` | `type: secret` → `secret`; `any`/`default` → `default` |
+| Globals `{values[], _postman_variable_scope: "globals"}` | `Globals` | |
+
+Типы auth Postman → наши: `apikey`, `basic`, `bearer`, `digest`, `oauth1`, `oauth2`, `awsv4`, `ntlm`, `jwt` — поддерживаются (последние четыре — после T-085, до этого импортируются как `unsupported` без потерь); `hawk`, `edgegrid`, `akamai`, `asap` — `unsupported`.
+
+## 9. Версионирование и миграции
+
+- Каждый файл содержит `schema: "requester.<kind>/<N>"`.
+- Реестр миграций `core.storage.migrations`: функции `migrate_<kind>_<N>_to_<N+1>(data: dict) -> dict`.
+- При открытии воркспейса файлы старых версий мигрируются в памяти; при первой записи сохраняются в новой версии, старый файл — в `*.bak`.
+- Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением.
+- Изменение формата без миграции и теста на неё не принимается (DoD).
