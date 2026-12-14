@@ -1,6 +1,6 @@
 # Модель данных и форматы хранения
 
-> Реализация моделей — T-004, хранилище — T-017, импорт/экспорт Postman — T-021/T-060.
+> Реализация моделей — T-004 (T-004a, T-004b), хранилище — T-017, импорт/экспорт Postman — T-021/T-060.
 > Любое изменение формата файлов = новая версия схемы + миграция (§9) + обновление этого документа.
 
 ## 1. Общие соглашения
@@ -223,6 +223,21 @@ ExecutionResult: response: ResponseData | None, error: TransportError | None,
                  variable_changes: VariableChanges, skipped: bool
 ```
 
+### 2.9.1 Реализация (`requester.core.models.execution`, T-004b)
+
+- Все модели §2.9 — pydantic v2 на базе `RequesterModel` (изменяемые, `extra="forbid"`); реэкспортируются из `requester.core.models`. В воркспейс не пишутся, но JSON-round-trip работает (`to_json` / `from_json(text, Model)`): `bytes` кодируются в base64, `headers` — списки пар `[имя, значение]` с сохранением порядка, регистра и дубликатов, время — `AwareDatetime` (ISO 8601 UTC).
+- Типы, которые в схеме выше названы без полей:
+  - `BodyPayload`: `kind: "none" | "bytes" | "file" | "multipart" = "none"`, `data: bytes`, `file_path: str | None` (бинарное тело потоком из файла), `boundary: str | None`, `parts: list[MultipartPart]`; `MultipartPart`: `name`, `filename`, `content_type`, `data: bytes`, `file_path` (часть из файла читается потоком).
+  - `SentRequest`: `method`, `url`, `headers`, `body_preview: bytes` (начало тела), `body_size: int` (полный размер).
+  - `RedirectHop`: `url`, `status`, `headers`.
+  - `CookieData`: поля как в `.local/cookies.json` (§5): `name`, `value`, `domain = ""`, `host_only = True`, `path = "/"`, `expires`, `secure`, `http_only`, `same_site: "Lax" | "Strict" | "None" | None`, `created_at`.
+  - `ScriptErrorInfo`: `source`, `type`, `message`, `line: int | None`, `traceback` (поле `errors` ответа ScriptHost, SCRIPTING.md §10).
+  - `VariableChanges`: `globals`, `collection`, `environment`, `local`, каждое — `ScopeChanges(set: dict[str, str], unset: list[str])`. В Python поле `globals` называется `globals_` (alias `globals`, как `schema_`).
+  - `Timings` и `NetworkInfo`: все поля необязательны (`None` = неизвестно); `NetworkInfo.cert_valid_from/to` — `AwareDatetime`.
+- Обязательные поля: `PreparedRequest.url`, `ResponseData.status` и `ResponseData.request_sent`, `SentRequest.method/url`, `TestResult.name/status`, `ScriptLog.text`; остальное имеет значения по умолчанию.
+- `ExecutionResult.error` — живое исключение `TransportError`: исключено из сериализации и из JSON Schema (в историю идут `kind` и сообщение); `model_copy(deep=True)` его копирует. `TestResult.__test__ = False`, чтобы pytest не принимал класс за тест.
+- Поля `unresolved_vars` и `timings`, упомянутые в диаграмме ARCHITECTURE.md §4 для `ExecutionResult`, отдельно не дублируются: неразрешённые переменные — `PreparedRequest.unresolved_variables`, тайминги — `ResponseData.timings`.
+
 ### 2.10 Настройки приложения (`settings.json`)
 
 ```
@@ -279,6 +294,19 @@ AppSettings
   recent_workspaces: list[str] = []
   last_workspace: str | None = None
 ```
+
+### 2.10.1 Реализация (`requester.core.models.app_settings`, T-004b)
+
+- `AppSettings` состоит из секций-моделей: `GeneralSettings` (`general`), `EditorSettings`, `AppearanceSettings`, `ProxySettings`, `CertificateSettings` (+ `ClientCert`), `HistorySettings`, `ConsoleSettings`, `UiState` (`ui`); все реэкспортируются из `requester.core.models`. Поле JSON `schema` в Python — `schema_` (как у других корневых моделей), всегда пишется.
+- Значения по умолчанию — ровно из схемы выше, в частности `general.verify_ssl = True` и `general.follow_redirects = True` (эффективные значения для `RequestSettings.verify_ssl/follow_redirects = None`, §2.7), `max_redirects = 10` — в `RequestSettings`. Файл с настройками по умолчанию — только `{"schema": "requester.settings/1"}` (правило `exclude_defaults`, §1).
+- Ограничения: размеры/таймауты/счётчики `>= 0`, размеры шрифтов и `indent_size >= 1`, порты `0..65535`; `theme` — `dark | light | system`; `custom_types` — `http | https`. Неизвестные ключи запрещены.
+- `ClientCert`: `host`, `port: int | None`, `crt_path`, `key_path`, `pfx_path` (все пути необязательны); пароль/passphrase в модели нет — только keyring (§7). То же для пароля прокси.
+- `ui.sidebar_page` по умолчанию `"collections"` (в спецификации тип `str` без значения; допустимые страницы определит UI-задача).
+- `from_json(text)` без `model_type` тип `AppSettings` пока не определяет — читать настройки нужно как `from_json(text, AppSettings)` (storage-задача T-017/T-018 решит, нужна ли регистрация в автоопределении).
+
+### 2.11 JSON Schema моделей (T-004b)
+
+`uv run python -m requester.core.models.schema [OUT_DIR]` пишет `docs/schema/<имя>.json` (по умолчанию) — справочные JSON Schema (режим validation, имена по alias: `schema`, `globals`) для `collection`, `folder`, `request`, `example`, `environment`, `globals`, `settings`, `prepared_request`, `response`, `execution_result`. Файлы коммитятся; тест `test_committed_schemas_are_up_to_date` падает, если модели изменились, а схемы не перегенерированы.
 
 ## 3. Воркспейс на диске
 
