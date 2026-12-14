@@ -1,0 +1,834 @@
+{
+  "$defs": {
+    "Auth": {
+      "additionalProperties": false,
+      "description": "Authorization settings of a collection, folder or request.\n\n``configs`` maps an auth type name to its fields (see DATA_MODEL.md section 2.4);\n``raw_postman`` keeps the original Postman object for ``type=\"unsupported\"``.",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/AuthType"
+        },
+        "configs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AuthConfig"
+          },
+          "title": "Configs",
+          "type": "object"
+        },
+        "raw_postman": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Postman"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Auth",
+      "type": "object"
+    },
+    "AuthConfig": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AuthConfigValue"
+      },
+      "type": "object"
+    },
+    "AuthConfigValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "AuthType": {
+      "enum": [
+        "noauth",
+        "inherit",
+        "basic",
+        "bearer",
+        "apikey",
+        "digest",
+        "oauth2",
+        "oauth1",
+        "awsv4",
+        "ntlm",
+        "jwt",
+        "unsupported"
+      ],
+      "type": "string"
+    },
+    "Body": {
+      "additionalProperties": false,
+      "description": "Request body with data for every mode.",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BodyMode",
+          "default": "none"
+        },
+        "raw": {
+          "default": "",
+          "title": "Raw",
+          "type": "string"
+        },
+        "raw_language": {
+          "$ref": "#/$defs/RawLanguage",
+          "default": "json"
+        },
+        "urlencoded": {
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "title": "Urlencoded",
+          "type": "array"
+        },
+        "formdata": {
+          "items": {
+            "$ref": "#/$defs/FormField"
+          },
+          "title": "Formdata",
+          "type": "array"
+        },
+        "binary_src": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Binary Src"
+        }
+      },
+      "title": "Body",
+      "type": "object"
+    },
+    "BodyMode": {
+      "enum": [
+        "none",
+        "raw",
+        "urlencoded",
+        "formdata",
+        "binary"
+      ],
+      "type": "string"
+    },
+    "Example": {
+      "additionalProperties": false,
+      "description": "A named request/response pair saved with a request.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/ExampleRequest"
+        },
+        "response": {
+          "$ref": "#/$defs/ExampleResponse"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "request",
+        "response"
+      ],
+      "title": "Example",
+      "type": "object"
+    },
+    "ExampleRequest": {
+      "additionalProperties": false,
+      "description": "Snapshot of the request an example was made for.",
+      "properties": {
+        "method": {
+          "default": "GET",
+          "title": "Method",
+          "type": "string"
+        },
+        "url": {
+          "$ref": "#/$defs/Url"
+        },
+        "headers": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "title": "Headers",
+          "type": "array"
+        },
+        "body": {
+          "$ref": "#/$defs/Body"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "ExampleRequest",
+      "type": "object"
+    },
+    "ExampleResponse": {
+      "additionalProperties": false,
+      "description": "Snapshot of a response.",
+      "properties": {
+        "status": {
+          "minimum": 0,
+          "title": "Status",
+          "type": "integer"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "headers": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "title": "Headers",
+          "type": "array"
+        },
+        "body": {
+          "default": "",
+          "title": "Body",
+          "type": "string"
+        },
+        "body_language": {
+          "$ref": "#/$defs/RawLanguage",
+          "default": "text"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "ExampleResponse",
+      "type": "object"
+    },
+    "Folder": {
+      "additionalProperties": false,
+      "description": "A folder: groups requests and subfolders and carries inheritable auth/scripts.",
+      "properties": {
+        "kind": {
+          "const": "folder",
+          "default": "folder",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "auth": {
+          "$ref": "#/$defs/Auth"
+        },
+        "scripts": {
+          "items": {
+            "$ref": "#/$defs/Script"
+          },
+          "title": "Scripts",
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "extras": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Extras",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Folder",
+      "type": "object"
+    },
+    "FormField": {
+      "additionalProperties": false,
+      "description": "A multipart/form-data field: text (``value``) or file (``src`` paths).",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "default": "text",
+          "enum": [
+            "text",
+            "file"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "src": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Src",
+          "type": "array"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "FormField",
+      "type": "object"
+    },
+    "Header": {
+      "additionalProperties": false,
+      "description": "A request/response header.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "Header",
+      "type": "object"
+    },
+    "HttpVersion": {
+      "enum": [
+        "auto",
+        "http1",
+        "http2"
+      ],
+      "type": "string"
+    },
+    "Item": {
+      "discriminator": {
+        "mapping": {
+          "folder": "#/$defs/Folder",
+          "request": "#/$defs/Request"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Folder"
+        },
+        {
+          "$ref": "#/$defs/Request"
+        }
+      ]
+    },
+    "JsonValue": {},
+    "KeyValue": {
+      "additionalProperties": false,
+      "description": "A key/value row of an urlencoded body.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "KeyValue",
+      "type": "object"
+    },
+    "PathVariable": {
+      "additionalProperties": false,
+      "description": "A ``:name`` path variable and its value.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "PathVariable",
+      "type": "object"
+    },
+    "QueryParam": {
+      "additionalProperties": false,
+      "description": "A query parameter. ``value=None`` means ``?flag`` without ``=``.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "QueryParam",
+      "type": "object"
+    },
+    "RawLanguage": {
+      "enum": [
+        "text",
+        "json",
+        "xml",
+        "html",
+        "javascript"
+      ],
+      "type": "string"
+    },
+    "Request": {
+      "additionalProperties": false,
+      "description": "An HTTP request.",
+      "properties": {
+        "kind": {
+          "const": "request",
+          "default": "request",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "method": {
+          "default": "GET",
+          "title": "Method",
+          "type": "string"
+        },
+        "url": {
+          "$ref": "#/$defs/Url"
+        },
+        "headers": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "title": "Headers",
+          "type": "array"
+        },
+        "disabled_auto_headers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Disabled Auto Headers",
+          "type": "array"
+        },
+        "body": {
+          "$ref": "#/$defs/Body"
+        },
+        "auth": {
+          "$ref": "#/$defs/Auth"
+        },
+        "scripts": {
+          "items": {
+            "$ref": "#/$defs/Script"
+          },
+          "title": "Scripts",
+          "type": "array"
+        },
+        "settings": {
+          "$ref": "#/$defs/RequestSettings"
+        },
+        "examples": {
+          "items": {
+            "$ref": "#/$defs/Example"
+          },
+          "title": "Examples",
+          "type": "array"
+        },
+        "extras": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Extras",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "url"
+      ],
+      "title": "Request",
+      "type": "object"
+    },
+    "RequestSettings": {
+      "additionalProperties": false,
+      "description": "Request settings. ``None`` means: take the value from the application settings.",
+      "properties": {
+        "http_version": {
+          "$ref": "#/$defs/HttpVersion",
+          "default": "auto"
+        },
+        "verify_ssl": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verify Ssl"
+        },
+        "follow_redirects": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Follow Redirects"
+        },
+        "follow_original_method": {
+          "default": false,
+          "title": "Follow Original Method",
+          "type": "boolean"
+        },
+        "follow_authorization_header": {
+          "default": false,
+          "title": "Follow Authorization Header",
+          "type": "boolean"
+        },
+        "remove_referer_on_redirect": {
+          "default": false,
+          "title": "Remove Referer On Redirect",
+          "type": "boolean"
+        },
+        "encode_url": {
+          "default": true,
+          "title": "Encode Url",
+          "type": "boolean"
+        },
+        "disable_cookie_jar": {
+          "default": false,
+          "title": "Disable Cookie Jar",
+          "type": "boolean"
+        },
+        "max_redirects": {
+          "default": 10,
+          "minimum": 0,
+          "title": "Max Redirects",
+          "type": "integer"
+        },
+        "timeout_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout Ms"
+        }
+      },
+      "title": "RequestSettings",
+      "type": "object"
+    },
+    "Script": {
+      "additionalProperties": false,
+      "description": "A pre-request or post-response script.\n\n``javascript`` scripts exist only as imported from Postman; they are disabled\n(``enabled=False``) and never executed.",
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/ScriptEvent"
+        },
+        "language": {
+          "$ref": "#/$defs/ScriptLanguage"
+        },
+        "code": {
+          "default": "",
+          "title": "Code",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "language"
+      ],
+      "title": "Script",
+      "type": "object"
+    },
+    "ScriptEvent": {
+      "enum": [
+        "prerequest",
+        "postresponse"
+      ],
+      "type": "string"
+    },
+    "ScriptLanguage": {
+      "enum": [
+        "python",
+        "javascript"
+      ],
+      "type": "string"
+    },
+    "Url": {
+      "additionalProperties": false,
+      "description": "A request URL.\n\n``raw`` is the URL as typed (with ``{{vars}}``) and contains only enabled query\nparameters; ``query`` is the source of truth for query parameters including disabled\nones. Keeping them in sync is the job of ``core.urlkit`` (T-010).",
+      "properties": {
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "query": {
+          "items": {
+            "$ref": "#/$defs/QueryParam"
+          },
+          "title": "Query",
+          "type": "array"
+        },
+        "path_variables": {
+          "items": {
+            "$ref": "#/$defs/PathVariable"
+          },
+          "title": "Path Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "Url",
+      "type": "object"
+    },
+    "Variable": {
+      "additionalProperties": false,
+      "description": "A variable with its initial value.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/VariableType",
+          "default": "default"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "Variable",
+      "type": "object"
+    },
+    "VariableType": {
+      "enum": [
+        "default",
+        "secret"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A collection: the top-level container stored as one file.",
+  "properties": {
+    "schema": {
+      "const": "requester.collection/1",
+      "default": "requester.collection/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "auth": {
+      "$ref": "#/$defs/Auth"
+    },
+    "scripts": {
+      "items": {
+        "$ref": "#/$defs/Script"
+      },
+      "title": "Scripts",
+      "type": "array"
+    },
+    "variables": {
+      "items": {
+        "$ref": "#/$defs/Variable"
+      },
+      "title": "Variables",
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/Item"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "extras": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Extras",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "name"
+  ],
+  "title": "Collection",
+  "type": "object"
+}

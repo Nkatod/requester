@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "AutoHeader": {
+      "additionalProperties": false,
+      "description": "An automatically added header (``Host``, ``User-Agent``...) that the user may disable.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "AutoHeader",
+      "type": "object"
+    },
+    "BodyPayload": {
+      "additionalProperties": false,
+      "description": "The body to put on the wire, with all variables resolved.\n\n* ``none``: no body;\n* ``bytes``: ``data`` (raw, urlencoded);\n* ``file``: stream ``file_path`` (binary mode);\n* ``multipart``: ``parts`` joined with ``boundary`` (the ``Content-Type`` header carries it).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/BodyPayloadKind",
+          "default": "none"
+        },
+        "data": {
+          "default": "",
+          "format": "base64url",
+          "title": "Data",
+          "type": "string"
+        },
+        "file_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Path"
+        },
+        "boundary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Boundary"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/MultipartPart"
+          },
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "title": "BodyPayload",
+      "type": "object"
+    },
+    "BodyPayloadKind": {
+      "enum": [
+        "none",
+        "bytes",
+        "file",
+        "multipart"
+      ],
+      "type": "string"
+    },
+    "Headers": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "MultipartPart": {
+      "additionalProperties": false,
+      "description": "A ``multipart/form-data`` part: inline ``data`` or a file streamed from ``file_path``.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Filename"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "data": {
+          "default": "",
+          "format": "base64url",
+          "title": "Data",
+          "type": "string"
+        },
+        "file_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Path"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "MultipartPart",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The exact request to send, produced by ``core.prepare``.",
+  "properties": {
+    "method": {
+      "default": "GET",
+      "title": "Method",
+      "type": "string"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    },
+    "headers": {
+      "$ref": "#/$defs/Headers"
+    },
+    "body": {
+      "$ref": "#/$defs/BodyPayload"
+    },
+    "auto_headers": {
+      "items": {
+        "$ref": "#/$defs/AutoHeader"
+      },
+      "title": "Auto Headers",
+      "type": "array"
+    },
+    "unresolved_variables": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unresolved Variables",
+      "type": "array"
+    },
+    "auth_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Auth Source"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "title": "PreparedRequest",
+  "type": "object"
+}

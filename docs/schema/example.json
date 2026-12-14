@@ -1,0 +1,372 @@
+{
+  "$defs": {
+    "Body": {
+      "additionalProperties": false,
+      "description": "Request body with data for every mode.",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BodyMode",
+          "default": "none"
+        },
+        "raw": {
+          "default": "",
+          "title": "Raw",
+          "type": "string"
+        },
+        "raw_language": {
+          "$ref": "#/$defs/RawLanguage",
+          "default": "json"
+        },
+        "urlencoded": {
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "title": "Urlencoded",
+          "type": "array"
+        },
+        "formdata": {
+          "items": {
+            "$ref": "#/$defs/FormField"
+          },
+          "title": "Formdata",
+          "type": "array"
+        },
+        "binary_src": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Binary Src"
+        }
+      },
+      "title": "Body",
+      "type": "object"
+    },
+    "BodyMode": {
+      "enum": [
+        "none",
+        "raw",
+        "urlencoded",
+        "formdata",
+        "binary"
+      ],
+      "type": "string"
+    },
+    "ExampleRequest": {
+      "additionalProperties": false,
+      "description": "Snapshot of the request an example was made for.",
+      "properties": {
+        "method": {
+          "default": "GET",
+          "title": "Method",
+          "type": "string"
+        },
+        "url": {
+          "$ref": "#/$defs/Url"
+        },
+        "headers": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "title": "Headers",
+          "type": "array"
+        },
+        "body": {
+          "$ref": "#/$defs/Body"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "ExampleRequest",
+      "type": "object"
+    },
+    "ExampleResponse": {
+      "additionalProperties": false,
+      "description": "Snapshot of a response.",
+      "properties": {
+        "status": {
+          "minimum": 0,
+          "title": "Status",
+          "type": "integer"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "headers": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "title": "Headers",
+          "type": "array"
+        },
+        "body": {
+          "default": "",
+          "title": "Body",
+          "type": "string"
+        },
+        "body_language": {
+          "$ref": "#/$defs/RawLanguage",
+          "default": "text"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "ExampleResponse",
+      "type": "object"
+    },
+    "FormField": {
+      "additionalProperties": false,
+      "description": "A multipart/form-data field: text (``value``) or file (``src`` paths).",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "default": "text",
+          "enum": [
+            "text",
+            "file"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "src": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Src",
+          "type": "array"
+        },
+        "content_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Type"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "FormField",
+      "type": "object"
+    },
+    "Header": {
+      "additionalProperties": false,
+      "description": "A request/response header.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "Header",
+      "type": "object"
+    },
+    "KeyValue": {
+      "additionalProperties": false,
+      "description": "A key/value row of an urlencoded body.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "KeyValue",
+      "type": "object"
+    },
+    "PathVariable": {
+      "additionalProperties": false,
+      "description": "A ``:name`` path variable and its value.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "PathVariable",
+      "type": "object"
+    },
+    "QueryParam": {
+      "additionalProperties": false,
+      "description": "A query parameter. ``value=None`` means ``?flag`` without ``=``.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "QueryParam",
+      "type": "object"
+    },
+    "RawLanguage": {
+      "enum": [
+        "text",
+        "json",
+        "xml",
+        "html",
+        "javascript"
+      ],
+      "type": "string"
+    },
+    "Url": {
+      "additionalProperties": false,
+      "description": "A request URL.\n\n``raw`` is the URL as typed (with ``{{vars}}``) and contains only enabled query\nparameters; ``query`` is the source of truth for query parameters including disabled\nones. Keeping them in sync is the job of ``core.urlkit`` (T-010).",
+      "properties": {
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "query": {
+          "items": {
+            "$ref": "#/$defs/QueryParam"
+          },
+          "title": "Query",
+          "type": "array"
+        },
+        "path_variables": {
+          "items": {
+            "$ref": "#/$defs/PathVariable"
+          },
+          "title": "Path Variables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "Url",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A named request/response pair saved with a request.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/ExampleRequest"
+    },
+    "response": {
+      "$ref": "#/$defs/ExampleResponse"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "request",
+    "response"
+  ],
+  "title": "Example",
+  "type": "object"
+}
