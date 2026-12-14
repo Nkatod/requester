@@ -113,6 +113,7 @@ tests/
 | `core.events` | Потокобезопасная шина событий, кольцевой буфер консоли | `EventBus.publish(event)`, `subscribe(cb)` |
 | `app.executor` | asyncio-цикл в отдельном потоке, доставка результатов в UI-поток | `ExecutorBridge.run(coro_factory) -> Job` |
 | `app.services.*` | Команды над данными + Qt-сигналы об изменениях | `WorkspaceService.rename_item(...)`, сигнал `item_changed` |
+**Реализация шины событий (T-019).** Типы событий — frozen-dataclass в `core/events/types.py`; чтобы не конфликтовать с `models.ScriptLog`, `errors.ScriptError` и builtin `Warning`, они названы `ScriptLogEvent`, `ScriptErrorEvent`, `WarningEvent`. События хранят реальные заголовки и URL (консоль показывает их), маскируются `__repr__` и всё, что уходит в logging (`core/events/redaction.py`; можно переиспользовать в `app/logging_setup.py`). `EventBus.publish` — из любого потока, колбэки в потоке публикации; мост в UI-поток и батчинг ~100 мс — в `ConsoleService` (T-023). `ConsoleBuffer` — потокобезопасное кольцо с монотонным `seq`; превью тела ответа в событии — 16 КБ.
 
 ## 4. Пайплайн отправки запроса
 
