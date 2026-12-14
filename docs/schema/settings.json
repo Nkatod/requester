@@ -1,0 +1,474 @@
+{
+  "$defs": {
+    "AppearanceSettings": {
+      "additionalProperties": false,
+      "description": "Theme and general UI options.",
+      "properties": {
+        "theme": {
+          "$ref": "#/$defs/Theme",
+          "default": "dark"
+        },
+        "ui_font_size": {
+          "default": 13,
+          "minimum": 1,
+          "title": "Ui Font Size",
+          "type": "integer"
+        },
+        "two_pane": {
+          "default": false,
+          "title": "Two Pane",
+          "type": "boolean"
+        },
+        "language": {
+          "default": "en",
+          "title": "Language",
+          "type": "string"
+        }
+      },
+      "title": "AppearanceSettings",
+      "type": "object"
+    },
+    "CertificateSettings": {
+      "additionalProperties": false,
+      "description": "CA and client certificates.",
+      "properties": {
+        "use_os_trust_store": {
+          "default": true,
+          "title": "Use Os Trust Store",
+          "type": "boolean"
+        },
+        "extra_ca_files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Extra Ca Files",
+          "type": "array"
+        },
+        "client_certs": {
+          "items": {
+            "$ref": "#/$defs/ClientCert"
+          },
+          "title": "Client Certs",
+          "type": "array"
+        }
+      },
+      "title": "CertificateSettings",
+      "type": "object"
+    },
+    "ClientCert": {
+      "additionalProperties": false,
+      "description": "A client certificate for ``host[:port]``; the passphrase lives in the keyring.",
+      "properties": {
+        "host": {
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Port"
+        },
+        "crt_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crt Path"
+        },
+        "key_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Key Path"
+        },
+        "pfx_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pfx Path"
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "title": "ClientCert",
+      "type": "object"
+    },
+    "ConsoleSettings": {
+      "additionalProperties": false,
+      "description": "In-app console.",
+      "properties": {
+        "max_entries": {
+          "default": 5000,
+          "minimum": 0,
+          "title": "Max Entries",
+          "type": "integer"
+        }
+      },
+      "title": "ConsoleSettings",
+      "type": "object"
+    },
+    "EditorSettings": {
+      "additionalProperties": false,
+      "description": "Code editor look and behaviour.",
+      "properties": {
+        "font_family": {
+          "default": "Cascadia Mono",
+          "title": "Font Family",
+          "type": "string"
+        },
+        "font_size": {
+          "default": 12,
+          "minimum": 1,
+          "title": "Font Size",
+          "type": "integer"
+        },
+        "indent_size": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Indent Size",
+          "type": "integer"
+        },
+        "indent_with_tabs": {
+          "default": false,
+          "title": "Indent With Tabs",
+          "type": "boolean"
+        },
+        "auto_close_brackets": {
+          "default": true,
+          "title": "Auto Close Brackets",
+          "type": "boolean"
+        },
+        "word_wrap_response": {
+          "default": false,
+          "title": "Word Wrap Response",
+          "type": "boolean"
+        }
+      },
+      "title": "EditorSettings",
+      "type": "object"
+    },
+    "GeneralSettings": {
+      "additionalProperties": false,
+      "description": "General behaviour of requests and the workbench.",
+      "properties": {
+        "request_timeout_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Request Timeout Ms",
+          "type": "integer"
+        },
+        "max_response_size_mb": {
+          "default": 50,
+          "minimum": 0,
+          "title": "Max Response Size Mb",
+          "type": "integer"
+        },
+        "max_display_size_mb": {
+          "default": 10,
+          "minimum": 0,
+          "title": "Max Display Size Mb",
+          "type": "integer"
+        },
+        "verify_ssl": {
+          "default": true,
+          "title": "Verify Ssl",
+          "type": "boolean"
+        },
+        "follow_redirects": {
+          "default": true,
+          "title": "Follow Redirects",
+          "type": "boolean"
+        },
+        "send_no_cache_header": {
+          "default": true,
+          "title": "Send No Cache Header",
+          "type": "boolean"
+        },
+        "trim_keys_values": {
+          "default": false,
+          "title": "Trim Keys Values",
+          "type": "boolean"
+        },
+        "working_directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Working Directory"
+        },
+        "allow_reading_outside_working_dir": {
+          "default": true,
+          "title": "Allow Reading Outside Working Dir",
+          "type": "boolean"
+        },
+        "preview_tabs": {
+          "default": true,
+          "title": "Preview Tabs",
+          "type": "boolean"
+        },
+        "autosave_drafts": {
+          "default": true,
+          "title": "Autosave Drafts",
+          "type": "boolean"
+        },
+        "script_timeout_ms": {
+          "default": 10000,
+          "minimum": 0,
+          "title": "Script Timeout Ms",
+          "type": "integer"
+        }
+      },
+      "title": "GeneralSettings",
+      "type": "object"
+    },
+    "HistorySettings": {
+      "additionalProperties": false,
+      "description": "Request history retention.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_entries": {
+          "default": 5000,
+          "minimum": 0,
+          "title": "Max Entries",
+          "type": "integer"
+        },
+        "max_age_days": {
+          "default": 90,
+          "minimum": 0,
+          "title": "Max Age Days",
+          "type": "integer"
+        },
+        "save_response_body": {
+          "default": true,
+          "title": "Save Response Body",
+          "type": "boolean"
+        },
+        "max_body_kb": {
+          "default": 256,
+          "minimum": 0,
+          "title": "Max Body Kb",
+          "type": "integer"
+        }
+      },
+      "title": "HistorySettings",
+      "type": "object"
+    },
+    "ProxySettings": {
+      "additionalProperties": false,
+      "description": "Proxy configuration; the custom proxy password lives in the keyring.",
+      "properties": {
+        "use_system_proxy": {
+          "default": true,
+          "title": "Use System Proxy",
+          "type": "boolean"
+        },
+        "respect_env_vars": {
+          "default": true,
+          "title": "Respect Env Vars",
+          "type": "boolean"
+        },
+        "custom_enabled": {
+          "default": false,
+          "title": "Custom Enabled",
+          "type": "boolean"
+        },
+        "custom_types": {
+          "items": {
+            "$ref": "#/$defs/ProxyType"
+          },
+          "title": "Custom Types",
+          "type": "array"
+        },
+        "custom_host": {
+          "default": "",
+          "title": "Custom Host",
+          "type": "string"
+        },
+        "custom_port": {
+          "default": 8080,
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Custom Port",
+          "type": "integer"
+        },
+        "custom_auth_enabled": {
+          "default": false,
+          "title": "Custom Auth Enabled",
+          "type": "boolean"
+        },
+        "custom_username": {
+          "default": "",
+          "title": "Custom Username",
+          "type": "string"
+        },
+        "bypass": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bypass",
+          "type": "array"
+        },
+        "pac_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pac Url"
+        }
+      },
+      "title": "ProxySettings",
+      "type": "object"
+    },
+    "ProxyType": {
+      "enum": [
+        "http",
+        "https"
+      ],
+      "type": "string"
+    },
+    "Theme": {
+      "enum": [
+        "dark",
+        "light",
+        "system"
+      ],
+      "type": "string"
+    },
+    "UiState": {
+      "additionalProperties": false,
+      "description": "Window state, written by the application itself.",
+      "properties": {
+        "geometry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry"
+        },
+        "splitters": {
+          "additionalProperties": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": "Splitters",
+          "type": "object"
+        },
+        "sidebar_page": {
+          "default": "collections",
+          "title": "Sidebar Page",
+          "type": "string"
+        },
+        "sidebar_collapsed": {
+          "default": false,
+          "title": "Sidebar Collapsed",
+          "type": "boolean"
+        }
+      },
+      "title": "UiState",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Contents of ``settings.json``.",
+  "properties": {
+    "schema": {
+      "const": "requester.settings/1",
+      "default": "requester.settings/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "general": {
+      "$ref": "#/$defs/GeneralSettings"
+    },
+    "editor": {
+      "$ref": "#/$defs/EditorSettings"
+    },
+    "appearance": {
+      "$ref": "#/$defs/AppearanceSettings"
+    },
+    "proxy": {
+      "$ref": "#/$defs/ProxySettings"
+    },
+    "certificates": {
+      "$ref": "#/$defs/CertificateSettings"
+    },
+    "history": {
+      "$ref": "#/$defs/HistorySettings"
+    },
+    "console": {
+      "$ref": "#/$defs/ConsoleSettings"
+    },
+    "ui": {
+      "$ref": "#/$defs/UiState"
+    },
+    "recent_workspaces": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recent Workspaces",
+      "type": "array"
+    },
+    "last_workspace": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Workspace"
+    }
+  },
+  "title": "AppSettings",
+  "type": "object"
+}

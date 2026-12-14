@@ -1,0 +1,535 @@
+{
+  "$defs": {
+    "CookieData": {
+      "additionalProperties": false,
+      "description": "A cookie from a ``Set-Cookie`` header (same fields as ``.local/cookies.json``, section 5).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "domain": {
+          "default": "",
+          "title": "Domain",
+          "type": "string"
+        },
+        "host_only": {
+          "default": true,
+          "title": "Host Only",
+          "type": "boolean"
+        },
+        "path": {
+          "default": "/",
+          "title": "Path",
+          "type": "string"
+        },
+        "expires": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires"
+        },
+        "secure": {
+          "default": false,
+          "title": "Secure",
+          "type": "boolean"
+        },
+        "http_only": {
+          "default": false,
+          "title": "Http Only",
+          "type": "boolean"
+        },
+        "same_site": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SameSite"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "CookieData",
+      "type": "object"
+    },
+    "Headers": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "NetworkInfo": {
+      "additionalProperties": false,
+      "description": "Connection details of a response.",
+      "properties": {
+        "http_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Http Version"
+        },
+        "local_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Local Address"
+        },
+        "remote_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remote Address"
+        },
+        "tls_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tls Version"
+        },
+        "cipher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cipher"
+        },
+        "cert_subject_cn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cert Subject Cn"
+        },
+        "cert_issuer_cn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cert Issuer Cn"
+        },
+        "cert_valid_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cert Valid From"
+        },
+        "cert_valid_to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cert Valid To"
+        },
+        "cert_san": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cert San",
+          "type": "array"
+        }
+      },
+      "title": "NetworkInfo",
+      "type": "object"
+    },
+    "RedirectHop": {
+      "additionalProperties": false,
+      "description": "One redirect response on the way to the final one.",
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "status": {
+          "minimum": 0,
+          "title": "Status",
+          "type": "integer"
+        },
+        "headers": {
+          "$ref": "#/$defs/Headers"
+        }
+      },
+      "required": [
+        "url",
+        "status"
+      ],
+      "title": "RedirectHop",
+      "type": "object"
+    },
+    "SameSite": {
+      "enum": [
+        "Lax",
+        "Strict",
+        "None"
+      ],
+      "type": "string"
+    },
+    "SentRequest": {
+      "additionalProperties": false,
+      "description": "What really went over the wire (including what the HTTP library added).",
+      "properties": {
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "headers": {
+          "$ref": "#/$defs/Headers"
+        },
+        "body_preview": {
+          "default": "",
+          "format": "base64url",
+          "title": "Body Preview",
+          "type": "string"
+        },
+        "body_size": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Body Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "method",
+        "url"
+      ],
+      "title": "SentRequest",
+      "type": "object"
+    },
+    "Timings": {
+      "additionalProperties": false,
+      "description": "Phase durations in milliseconds; ``None`` means unknown.",
+      "properties": {
+        "prepare": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prepare"
+        },
+        "dns": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dns"
+        },
+        "tcp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tcp"
+        },
+        "tls": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tls"
+        },
+        "request_sent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Sent"
+        },
+        "waiting": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waiting"
+        },
+        "download": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Download"
+        },
+        "process": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Process"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total"
+        }
+      },
+      "title": "Timings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A complete response. Headers keep order, case and duplicates.\n\nA large response (or \"Send and Download\") is not kept in memory: ``body`` is ``None`` and\n``body_file`` points to a temporary file.",
+  "properties": {
+    "status": {
+      "minimum": 0,
+      "title": "Status",
+      "type": "integer"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "http_version": {
+      "default": "",
+      "title": "Http Version",
+      "type": "string"
+    },
+    "headers": {
+      "$ref": "#/$defs/Headers"
+    },
+    "body": {
+      "anyOf": [
+        {
+          "format": "base64url",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body"
+    },
+    "body_file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body File"
+    },
+    "body_size": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Body Size",
+      "type": "integer"
+    },
+    "body_size_compressed": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Body Size Compressed"
+    },
+    "headers_size": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Headers Size",
+      "type": "integer"
+    },
+    "content_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Type"
+    },
+    "charset": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Charset"
+    },
+    "timings": {
+      "$ref": "#/$defs/Timings"
+    },
+    "network": {
+      "$ref": "#/$defs/NetworkInfo"
+    },
+    "redirects": {
+      "items": {
+        "$ref": "#/$defs/RedirectHop"
+      },
+      "title": "Redirects",
+      "type": "array"
+    },
+    "request_sent": {
+      "$ref": "#/$defs/SentRequest"
+    },
+    "cookies": {
+      "items": {
+        "$ref": "#/$defs/CookieData"
+      },
+      "title": "Cookies",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "request_sent"
+  ],
+  "title": "ResponseData",
+  "type": "object"
+}

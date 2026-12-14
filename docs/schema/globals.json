@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "Variable": {
+      "additionalProperties": false,
+      "description": "A variable with its initial value.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/VariableType",
+          "default": "default"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "Variable",
+      "type": "object"
+    },
+    "VariableType": {
+      "enum": [
+        "default",
+        "secret"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Global variables of the workspace.",
+  "properties": {
+    "schema": {
+      "const": "requester.globals/1",
+      "default": "requester.globals/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "variables": {
+      "items": {
+        "$ref": "#/$defs/Variable"
+      },
+      "title": "Variables",
+      "type": "array"
+    }
+  },
+  "title": "Globals",
+  "type": "object"
+}

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "Variable": {
+      "additionalProperties": false,
+      "description": "A variable with its initial value.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "title": "Value",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/VariableType",
+          "default": "default"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "Variable",
+      "type": "object"
+    },
+    "VariableType": {
+      "enum": [
+        "default",
+        "secret"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A named set of variables.",
+  "properties": {
+    "schema": {
+      "const": "requester.environment/1",
+      "default": "requester.environment/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "variables": {
+      "items": {
+        "$ref": "#/$defs/Variable"
+      },
+      "title": "Variables",
+      "type": "array"
+    },
+    "extras": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Extras",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "name"
+  ],
+  "title": "Environment",
+  "type": "object"
+}
