@@ -406,6 +406,28 @@
 - [ ] Данные `extras` сохраняются (проверка через to_json).
 **Вне задачи:** экспорт (T-060), UI (T-044).
 
+> **Разбита на T-021a и T-021b** (менеджер, 2026-12-14). Родитель станет `DONE`, когда готовы обе части.
+
+#### T-021a · Импорт Postman: реестр, отчёт, окружения и globals
+**M1 · лейн core-data · P0 · M · зависит от: T-004**
+**Зона:** `src/requester/core/importers/{__init__,registry,report}.py`, `src/requester/core/importers/postman/{__init__,environment}.py`, `tests/unit/importers/**` (кроме `postman/test_collection*`), `tests/fixtures/**` — только чтение
+**Читать:** DATA_MODEL.md §8 (окружения, globals), TESTING.md §8
+**Шаги:** шаги 1, 3, 4 (структура `ImportReport` и предупреждения для окружений), 5 родительской карточки T-021. Реестр должен позволять подключить импортёр коллекций (T-021b) без правок реестра.
+**Критерии приёмки:**
+- [ ] Golden-тесты на фикстурах окружения и globals из TESTING.md §8 (`dev.postman_environment.json`, `workspace.postman_globals.json`).
+- [ ] `detect` отличает коллекцию, окружение и globals; битый файл (`broken.json`) → `ImportError_` с понятным текстом, без падения.
+- [ ] Секретные переменные (`type: secret`) переносятся как secret; значения не попадают в отчёт и логи.
+
+#### T-021b · Импорт Postman: коллекции v2.0/v2.1
+**M1 · лейн core-data · P0 · M · зависит от: T-021a**
+**Зона:** `src/requester/core/importers/postman/{collection,mapping}.py` (+ регистрация в `postman/__init__.py`), `tests/unit/importers/postman/test_collection*`
+**Читать:** DATA_MODEL.md §8, TESTING.md §8
+**Шаги:** шаги 2 и 4 (предупреждения для коллекций: JS-скрипты, GraphQL, неподдерживаемые auth, отсутствующие файлы form-data) родительской карточки T-021.
+**Критерии приёмки:**
+- [ ] Golden-тесты на всех коллекционных фикстурах TESTING.md §8 (basic, bodies, auth, scripts, examples, legacy v2.0, broken_schema).
+- [ ] Отчёт импорта содержит ожидаемые предупреждения.
+- [ ] Данные `extras` сохраняются (проверка через to_json).
+
 ### T-022 · Импорт cURL
 **M1 · лейн core-data · P1 · M · зависит от: T-004, T-010**
 **Зона:** `src/requester/core/importers/curl/**`, `tests/unit/importers/curl/**`, `tests/fixtures/curl/**`
