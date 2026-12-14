@@ -100,7 +100,7 @@ tests/
 | Модуль | Ответственность | Публичный API (ориентир) |
 |---|---|---|
 | `core.models` | Все сериализуемые сущности | `Collection`, `Folder`, `Request`, `Environment`, `Variable`, `Auth`, `Body`, `RequestSettings`, `AppSettings`, `ResponseData`, `Timings`… |
-| `core.urlkit` | Разбор URL с `{{vars}}`, синхронизация query, path vars, кодирование | `parse(raw) -> UrlParts`, `build(parts) -> str`, `sync_query(url) -> Url`, `encode(raw, mode)` |
+| `core.urlkit` | Разбор URL с `{{vars}}`, синхронизация query, path vars, кодирование | `parse(raw) -> UrlParts`, `build(parts) -> str`, `sync_query(url) -> Url`, `encode(raw, mode)` (`mode`: `"auto"` \| `"none"`), `apply_raw_change(url, raw)`, `apply_query_change(url, query)`, `extract_path_variables(raw)`, `fill_path_variables(raw, values)`, `ensure_scheme(raw)`, `to_ascii_host(host)` |
 | `core.variables` | Резолв `{{...}}` по областям, динамические переменные, список для автодополнения | `VariableContext`, `resolve(text, ctx) -> Resolved`, `list_variables(ctx)` |
 | `core.auth` | Применение авторизации к подготовленному запросу; схема полей для UI | `AuthHandler` (протокол), `registry.get(type)` |
 | `core.prepare` | Сборка финального запроса: наследование auth, резолв, авто-заголовки, тело | `prepare(request, chain, ctx, settings) -> PreparedRequest` |
