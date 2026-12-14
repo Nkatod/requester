@@ -88,10 +88,10 @@
 8. `tests/fixtures/postman/`: файлы из TESTING.md §8 (содержимое — реалистичное, написанное вручную).
 9. Самотесты `tests/support/test_server.py`: каждый эндпоинт отвечает по контракту (через `urllib.request` из stdlib, чтобы не зависеть от выбора HTTP-движка).
 **Критерии приёмки:**
-- [ ] `uv run pytest tests/support tests/architecture -q` зелёный на Windows и Linux.
-- [ ] TLS и mTLS фикстуры работают; HTTP/2-фикстура помечена `http2`.
-- [ ] Архитектурный тест падает на специально созданном нарушении.
-- [ ] Фикстуры Postman присутствуют и валидны по JSON Schema коллекции v2.1/v2.0.
+- [x] `uv run pytest tests/support tests/architecture -q` зелёный на Windows и Linux.
+- [x] TLS и mTLS фикстуры работают; HTTP/2-фикстура помечена `http2`.
+- [x] Архитектурный тест падает на специально созданном нарушении.
+- [x] Фикстуры Postman присутствуют и валидны по JSON Schema коллекции v2.1/v2.0.
 **Вне задачи:** мок OAuth в полном объёме (T-056).
 
 ### T-004 · Доменные модели (pydantic)
