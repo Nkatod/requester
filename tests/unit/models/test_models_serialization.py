@@ -1,6 +1,7 @@
 """Canonical JSON form (docs/DATA_MODEL.md section 1) and error conversion."""
 
 import json
+import traceback
 from typing import Any
 
 import pytest
@@ -142,6 +143,9 @@ def test_validation_error_is_core_error_without_echoing_values() -> None:
     assert "SECRET-TOKEN" not in err.details
     assert "SECRET-TOKEN" not in err.user_message
     assert "SECRET-TOKEN" not in str(err)
+    # The chained pydantic error (with input_value) must not leak via tracebacks either.
+    assert err.__cause__ is None
+    assert "SECRET-TOKEN" not in "".join(traceback.format_exception(err))
 
 
 def test_invalid_json_with_explicit_type() -> None:

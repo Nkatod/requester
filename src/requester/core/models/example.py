@@ -1,5 +1,7 @@
 """Saved examples of a request (docs/DATA_MODEL.md section 2.8)."""
 
+from typing import ClassVar
+
 from pydantic import Field, field_validator
 
 from .base import RequesterModel
@@ -36,7 +38,7 @@ class ExampleResponse(RequesterModel):
 class Example(RequesterModel):
     """A named request/response pair saved with a request."""
 
-    ALWAYS_DUMP = frozenset({"id", "name"})
+    ALWAYS_DUMP: ClassVar[frozenset[str]] = frozenset({"id", "name"})
 
     id: str
     name: str

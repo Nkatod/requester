@@ -51,7 +51,9 @@ def from_json(text: str | bytes, model_type: type[RequesterModel] | None = None)
     try:
         return model_type.model_validate_json(text)
     except PydanticValidationError as exc:
-        raise _convert(exc, model_type) from exc
+        # ``from None``: the chained pydantic error carries ``input_value`` (may be a secret)
+        # and would end up in tracebacks written by logging / excepthook.
+        raise _convert(exc, model_type) from None
 
 
 def _detect_type(text: str | bytes) -> type[RequesterModel]:
@@ -60,7 +62,7 @@ def _detect_type(text: str | bytes) -> type[RequesterModel]:
     except ValueError as exc:
         raise ValidationError(
             "Invalid JSON", user_message="The file is not valid JSON.", details=str(exc)
-        ) from exc
+        ) from None
     if isinstance(data, dict):
         for key, registry in (("schema", _BY_SCHEMA), ("kind", _BY_KIND)):
             marker = data.get(key)
