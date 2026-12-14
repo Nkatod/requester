@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Requester
+.dev-workspace/
+.local/
+*.sqlite
+.idea/workspace.xml

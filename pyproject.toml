@@ -1,0 +1,64 @@
+[project]
+name = "requester"
+version = "0.1.0"
+description = "Local desktop REST/HTTP client (Postman-like) on Python and PySide6"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+license = "Apache-2.0"
+dependencies = [
+  "pyside6>=6.10",
+  "niquests",
+  "pydantic>=2.12",
+  "platformdirs",
+  "pygments",
+  "qtawesome",
+  "keyring",
+]
+
+[project.scripts]
+requester = "requester.main:main"
+
+[project.gui-scripts]
+requesterw = "requester.main:main"
+
+[dependency-groups]
+dev = [
+  "pytest",
+  "pytest-qt",
+  "pytest-cov",
+  "ruff",
+  "mypy",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PTH", "N"]
+
+[tool.ruff.format]
+quote-style = "double"
+# Markdown code blocks in docs/ are formatted by hand, not by ruff.
+exclude = ["*.md"]
+
+[tool.mypy]
+python_version = "3.14"
+mypy_path = "src"
+packages = ["requester"]
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["requester.core.*", "requester.cli.*"]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
+addopts = "-ra"
