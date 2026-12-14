@@ -7,7 +7,8 @@ requires-python = ">=3.14,<3.15"
 license = "Apache-2.0"
 dependencies = [
   "pyside6>=6.10",
-  "niquests",
+  "httpx2[http2,brotli]",
+  "truststore",
   "pydantic>=2.12",
   "platformdirs",
   "pygments",
@@ -28,6 +29,15 @@ dev = [
   "pytest-cov",
   "ruff",
   "mypy",
+]
+# Throw-away deps for spikes/http_engine (T-002); `uv run --group spike ...`.
+spike = [
+  "niquests",
+  "trustme",
+  "cryptography",
+  "hypercorn",
+  "brotli",
+  "zstandard",
 ]
 
 [build-system]
