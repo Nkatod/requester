@@ -1,0 +1,345 @@
+{
+  "info": {
+    "_postman_id": "0c9d8e5b-7a41-4b0f-8a52-6d1f3c4e2b02",
+    "name": "Body modes",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Raw JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": 1,\n  \"items\": [1, 2, 3],\n  \"ok\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Raw text",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "plain text body\nsecond line"
+        }
+      }
+    },
+    {
+      "name": "Raw XML",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/xml"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "<note><to>Tove</to><from>Jani</from></note>",
+          "options": {
+            "raw": {
+              "language": "xml"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Raw HTML",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "<p>Hello</p>",
+          "options": {
+            "raw": {
+              "language": "html"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Raw JavaScript",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "console.log('hi');",
+          "options": {
+            "raw": {
+              "language": "javascript"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Urlencoded",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password",
+              "type": "text"
+            },
+            {
+              "key": "username",
+              "value": "{{user}}",
+              "type": "text",
+              "description": "Login"
+            },
+            {
+              "key": "scope",
+              "value": "read write",
+              "type": "text"
+            },
+            {
+              "key": "debug",
+              "value": "1",
+              "type": "text",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Form-data with files",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "title",
+              "value": "Report",
+              "type": "text"
+            },
+            {
+              "key": "meta",
+              "value": "{\"a\": 1}",
+              "type": "text",
+              "contentType": "application/json"
+            },
+            {
+              "key": "document",
+              "type": "file",
+              "src": "data/report.pdf"
+            },
+            {
+              "key": "attachments",
+              "type": "file",
+              "src": [
+                "data/one.txt",
+                "data/two.txt"
+              ]
+            },
+            {
+              "key": "empty_file",
+              "type": "file",
+              "src": null
+            },
+            {
+              "key": "skipped",
+              "value": "no",
+              "type": "text",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Binary file",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/octet-stream"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "file",
+          "file": {
+            "src": "data/payload.bin"
+          }
+        }
+      }
+    },
+    {
+      "name": "GraphQL",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "graphql",
+          "graphql": {
+            "query": "query ($id: ID!) {\n  pet(id: $id) {\n    name\n  }\n}",
+            "variables": "{\"id\": \"42\"}"
+          }
+        }
+      }
+    },
+    {
+      "name": "Disabled body",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "ignored",
+          "disabled": true
+        }
+      }
+    },
+    {
+      "name": "Empty body",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/echo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "echo"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "user",
+      "value": "alice"
+    }
+  ]
+}

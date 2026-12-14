@@ -1,0 +1,330 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://requester.invalid/schemas/postman-collection-v2.1.0.json",
+  "title": "Postman Collection v2.1.0 (hand-written subset used by the Requester tests)",
+  "description": "Modelled on the public Postman Collection Format v2.1.0 schema. It checks structure and types of everything the fixtures use; it is intentionally not byte-identical to the official file.",
+  "type": "object",
+  "required": ["info", "item"],
+  "properties": {
+    "info": {"$ref": "#/definitions/info"},
+    "item": {"type": "array", "items": {"$ref": "#/definitions/entry"}},
+    "event": {"$ref": "#/definitions/events"},
+    "variable": {"$ref": "#/definitions/variables"},
+    "auth": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/auth"}]},
+    "protocolProfileBehavior": {"$ref": "#/definitions/protocolProfileBehavior"}
+  },
+  "definitions": {
+    "description": {
+      "oneOf": [
+        {"type": "string"},
+        {"type": "null"},
+        {
+          "type": "object",
+          "properties": {
+            "content": {"type": "string"},
+            "type": {"type": "string"},
+            "version": {}
+          }
+        }
+      ]
+    },
+    "info": {
+      "type": "object",
+      "required": ["name", "schema"],
+      "properties": {
+        "_postman_id": {"type": "string"},
+        "name": {"type": "string"},
+        "description": {"$ref": "#/definitions/description"},
+        "version": {
+          "oneOf": [
+            {"type": "string"},
+            {
+              "type": "object",
+              "required": ["major", "minor", "patch"],
+              "properties": {
+                "major": {"type": "integer"},
+                "minor": {"type": "integer"},
+                "patch": {"type": "integer"},
+                "identifier": {"type": "string"},
+                "meta": {}
+              }
+            }
+          ]
+        },
+        "schema": {
+          "type": "string",
+          "pattern": "^https://schema\\.getpostman\\.com/json/collection/v2\\.1\\.0/collection\\.json$"
+        }
+      }
+    },
+    "entry": {
+      "oneOf": [{"$ref": "#/definitions/item"}, {"$ref": "#/definitions/item-group"}]
+    },
+    "item": {
+      "type": "object",
+      "required": ["request"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "description": {"$ref": "#/definitions/description"},
+        "variable": {"$ref": "#/definitions/variables"},
+        "event": {"$ref": "#/definitions/events"},
+        "request": {"$ref": "#/definitions/request"},
+        "response": {"type": "array", "items": {"$ref": "#/definitions/response"}},
+        "protocolProfileBehavior": {"$ref": "#/definitions/protocolProfileBehavior"}
+      }
+    },
+    "item-group": {
+      "type": "object",
+      "required": ["item"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "description": {"$ref": "#/definitions/description"},
+        "variable": {"$ref": "#/definitions/variables"},
+        "item": {"type": "array", "items": {"$ref": "#/definitions/entry"}},
+        "event": {"$ref": "#/definitions/events"},
+        "auth": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/auth"}]},
+        "protocolProfileBehavior": {"$ref": "#/definitions/protocolProfileBehavior"}
+      }
+    },
+    "protocolProfileBehavior": {
+      "type": "object",
+      "properties": {
+        "followRedirects": {"type": "boolean"},
+        "followOriginalHttpMethod": {"type": "boolean"},
+        "followAuthorizationHeader": {"type": "boolean"},
+        "strictSSL": {"type": "boolean"},
+        "maxRedirects": {"type": "integer", "minimum": 0},
+        "disableBodyPruning": {"type": "boolean"},
+        "disableUrlEncoding": {"type": "boolean"},
+        "disableCookies": {"type": "boolean"},
+        "removeRefererHeaderOnRedirect": {"type": "boolean"},
+        "tlsPreferServerCiphers": {"type": "boolean"},
+        "tlsDisabledProtocols": {"type": "array", "items": {"type": "string"}},
+        "tlsCipherSelection": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "request": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "properties": {
+            "url": {"$ref": "#/definitions/url"},
+            "auth": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/auth"}]},
+            "proxy": {"type": "object"},
+            "certificate": {"type": "object"},
+            "method": {"type": "string"},
+            "description": {"$ref": "#/definitions/description"},
+            "header": {"$ref": "#/definitions/header-list"},
+            "body": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/body"}]}
+          }
+        }
+      ]
+    },
+    "url": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "properties": {
+            "raw": {"type": "string"},
+            "protocol": {"type": "string"},
+            "host": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+            "path": {
+              "oneOf": [
+                {"type": "string"},
+                {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {"type": "string"},
+                      {
+                        "type": "object",
+                        "properties": {"type": {"type": "string"}, "value": {"type": "string"}}
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "port": {"type": "string"},
+            "query": {"type": "array", "items": {"$ref": "#/definitions/query-param"}},
+            "hash": {"type": "string"},
+            "variable": {"$ref": "#/definitions/variables"}
+          }
+        }
+      ]
+    },
+    "query-param": {
+      "type": "object",
+      "properties": {
+        "key": {"type": ["string", "null"]},
+        "value": {"type": ["string", "null"]},
+        "disabled": {"type": "boolean"},
+        "description": {"$ref": "#/definitions/description"}
+      }
+    },
+    "header": {
+      "type": "object",
+      "required": ["key", "value"],
+      "properties": {
+        "key": {"type": "string"},
+        "value": {"type": "string"},
+        "disabled": {"type": "boolean"},
+        "description": {"$ref": "#/definitions/description"}
+      }
+    },
+    "header-list": {
+      "oneOf": [
+        {"type": "string"},
+        {"type": "array", "items": {"$ref": "#/definitions/header"}}
+      ]
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["raw", "urlencoded", "formdata", "file", "graphql"]},
+        "raw": {"type": "string"},
+        "graphql": {"type": "object"},
+        "urlencoded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+              "key": {"type": "string"},
+              "value": {"type": "string"},
+              "disabled": {"type": "boolean"},
+              "description": {"$ref": "#/definitions/description"}
+            }
+          }
+        },
+        "formdata": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key"],
+            "properties": {
+              "key": {"type": "string"},
+              "value": {"type": "string"},
+              "src": {
+                "oneOf": [
+                  {"type": "null"},
+                  {"type": "string"},
+                  {"type": "array", "items": {"type": "string"}}
+                ]
+              },
+              "disabled": {"type": "boolean"},
+              "type": {"enum": ["text", "file"]},
+              "contentType": {"type": "string"},
+              "description": {"$ref": "#/definitions/description"}
+            }
+          }
+        },
+        "file": {
+          "type": "object",
+          "properties": {"src": {"type": ["string", "null"]}, "content": {"type": "string"}}
+        },
+        "options": {"type": "object"},
+        "disabled": {"type": "boolean"}
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "apikey", "awsv4", "basic", "bearer", "digest", "edgegrid", "hawk", "noauth",
+            "oauth1", "oauth2", "ntlm"
+          ]
+        },
+        "noauth": {},
+        "apikey": {"$ref": "#/definitions/auth-attributes"},
+        "awsv4": {"$ref": "#/definitions/auth-attributes"},
+        "basic": {"$ref": "#/definitions/auth-attributes"},
+        "bearer": {"$ref": "#/definitions/auth-attributes"},
+        "digest": {"$ref": "#/definitions/auth-attributes"},
+        "edgegrid": {"$ref": "#/definitions/auth-attributes"},
+        "hawk": {"$ref": "#/definitions/auth-attributes"},
+        "ntlm": {"$ref": "#/definitions/auth-attributes"},
+        "oauth1": {"$ref": "#/definitions/auth-attributes"},
+        "oauth2": {"$ref": "#/definitions/auth-attributes"}
+      }
+    },
+    "auth-attributes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string"},
+          "value": {},
+          "type": {"type": "string"}
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["listen"],
+        "properties": {
+          "id": {"type": "string"},
+          "listen": {"type": "string"},
+          "script": {"$ref": "#/definitions/script"},
+          "disabled": {"type": "boolean"}
+        }
+      }
+    },
+    "script": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "type": {"type": "string"},
+        "exec": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+        "src": {"$ref": "#/definitions/url"},
+        "name": {"type": "string"}
+      }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "key": {"type": "string"},
+          "value": {},
+          "type": {"enum": ["string", "boolean", "any", "number"]},
+          "name": {"type": "string"},
+          "description": {"$ref": "#/definitions/description"},
+          "system": {"type": "boolean"},
+          "disabled": {"type": "boolean"}
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "originalRequest": {"$ref": "#/definitions/request"},
+        "responseTime": {"oneOf": [{"type": "null"}, {"type": "string"}, {"type": "number"}]},
+        "timings": {"type": ["object", "null"]},
+        "header": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string"},
+            {"type": "array", "items": {"$ref": "#/definitions/header"}}
+          ]
+        },
+        "cookie": {"type": "array", "items": {"type": "object"}},
+        "body": {"type": ["string", "null"]},
+        "status": {"type": "string"},
+        "code": {"type": "integer"},
+        "name": {"type": "string"},
+        "_postman_previewlanguage": {"type": "string"}
+      }
+    }
+  }
+}

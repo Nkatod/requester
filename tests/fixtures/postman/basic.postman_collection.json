@@ -1,0 +1,283 @@
+{
+  "info": {
+    "_postman_id": "5f6c1e0a-3d2b-4e8a-9c41-7b0a2d9e1f01",
+    "name": "Petstore API",
+    "description": "Demo collection: three folder levels, every HTTP method, variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Pets",
+      "description": {
+        "content": "Everything about **pets**.",
+        "type": "text/markdown"
+      },
+      "item": [
+        {
+          "name": "List pets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/echo?limit=10&offset=0&debug=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Page size"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "debug",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns a page of pets."
+          }
+        },
+        {
+          "name": "Get pet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo/pets/:petId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo",
+                "pets",
+                ":petId"
+              ],
+              "variable": [
+                {
+                  "key": "petId",
+                  "value": "42",
+                  "description": "Pet id"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin",
+          "item": [
+            {
+              "name": "Create pet",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/echo/pets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "echo",
+                    "pets"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Rex\",\n  \"tag\": \"dog\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Replace pet",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Trace",
+                    "value": "abc",
+                    "disabled": true
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/echo/pets/42",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "echo",
+                    "pets",
+                    "42"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\": \"Rex II\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update pet",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/echo/pets/42",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "echo",
+                    "pets",
+                    "42"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"tag\": \"cat\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Danger zone",
+              "description": "Destructive operations.",
+              "item": [
+                {
+                  "name": "Delete pet",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/echo/pets/42",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "echo",
+                        "pets",
+                        "42"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Pet exists?",
+                  "request": {
+                    "method": "HEAD",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/echo/pets/42",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "echo",
+                        "pets",
+                        "42"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Pet options",
+                  "request": {
+                    "method": "OPTIONS",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/echo/pets",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "echo",
+                        "pets"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/status/200",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "status",
+            "200"
+          ]
+        },
+        "description": "Plain health check."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765",
+      "type": "string"
+    },
+    {
+      "key": "apiVersion",
+      "value": "v1",
+      "type": "string",
+      "description": "API version"
+    },
+    {
+      "key": "unusedVar",
+      "value": "x",
+      "type": "string",
+      "disabled": true
+    }
+  ]
+}
