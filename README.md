@@ -37,7 +37,7 @@ uv run mypy
 ## Corporate network
 
 - **PyPI mirror:** set `UV_INDEX_URL` / `UV_DEFAULT_INDEX`, or add `[[tool.uv.index]]` to `pyproject.toml`.
-- **Corporate CA (MITM proxy):** set `UV_NATIVE_TLS=1` (or pass `--native-tls`) so uv uses the OS certificate store.
+- **Corporate CA (MITM proxy):** set `UV_SYSTEM_CERTS=1` (older uv: `UV_NATIVE_TLS=1` or `--native-tls`) so uv uses the OS certificate store.
 - **Proxy:** `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`.
 - **Python download:** `uv python install 3.14` fetches builds from GitHub. If GitHub is blocked, install Python 3.14
   normally (python.org or your company software catalog) and set `UV_PYTHON_DOWNLOADS=never`;

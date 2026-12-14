@@ -130,7 +130,7 @@ uv run mypy
 uv add <pkg> · uv add --dev <pkg> · uv lock --upgrade-package <pkg>
 ```
 
-Корпоративная сеть (зеркало PyPI, `UV_NATIVE_TLS=1`, прокси, `UV_PYTHON_DOWNLOADS=never`) — README и `docs/PLAN.md` §3.1.
+Корпоративная сеть (зеркало PyPI, `UV_SYSTEM_CERTS=1` (в uv < 0.12 — `UV_NATIVE_TLS=1`), прокси, `UV_PYTHON_DOWNLOADS=never`) — README и `docs/PLAN.md` §3.1.
 
 ## 8. Ручные проверки
 

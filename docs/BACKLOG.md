@@ -40,10 +40,10 @@
 8. `.gitignore`: `.venv/`, `.dev-workspace/`, `*.sqlite`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `dist/`, `build/`, `.idea/workspace.xml`.
 9. `tests/test_smoke.py`: импорт пакета, `__version__`, создание главного окна через `qtbot`.
 **Критерии приёмки:**
-- [ ] `uv sync` на чистой машине создаёт `.venv` с Python 3.14 (обычная сборка, не `t`).
-- [ ] `uv run requester` открывает пустое окно; `uv run requester --version` печатает версию **без** импорта PySide6 (проверка тестом через `sys.modules`).
-- [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` — зелёные.
-- [ ] `uv.lock` закоммичен.
+- [x] `uv sync` на чистой машине создаёт `.venv` с Python 3.14 (обычная сборка, не `t`).
+- [x] `uv run requester` открывает пустое окно; `uv run requester --version` печатает версию **без** импорта PySide6 (проверка тестом через `sys.modules`).
+- [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` — зелёные.
+- [x] `uv.lock` закоммичен.
 **Вне задачи:** тема, настройки, логи (T-005, T-006).
 
 ### T-002 · Spike: проверка HTTP-движка на Python 3.14 / Windows
@@ -112,6 +112,30 @@
 - [ ] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
 - [ ] `mypy --strict` чистый для `core/models`.
 **Вне задачи:** логика синхронизации URL (T-010), хранение (T-017).
+
+> **Разбита на T-004a и T-004b** (менеджер, 2026-12-14). Родитель станет `DONE`, когда готовы обе части.
+
+#### T-004a · Доменные модели: сохраняемые сущности, ошибки, утилиты
+**M0 · лейн core-data · P0 · M · зависит от: T-001**
+**Зона:** `src/requester/core/models/**` (кроме `schema.py`), `src/requester/core/__init__.py`, `src/requester/core/errors.py`, `tests/unit/models/**`, `docs/DATA_MODEL.md` (синхронизация)
+**Читать:** DATA_MODEL.md §1, §2.1–2.8, §3, §9; ARCHITECTURE.md §8
+**Шаги:** шаги 1 (только §2.1–2.8), 2, 3, 4, 5 родительской карточки T-004.
+**Критерии приёмки:**
+- [ ] Round-trip `from_json(to_json(x)) == x` для всех сохраняемых моделей §2.1–2.8.
+- [ ] Значения по умолчанию совпадают с Postman (SSL verify, follow redirects, max redirects 10, encode URL, auth: запрос/папка — inherit, коллекция — noauth).
+- [ ] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
+- [ ] Иерархия ошибок из ARCHITECTURE.md §8 есть, у ошибок для пользователя — `user_message`.
+- [ ] `mypy --strict` чистый для `core/models` и `core/errors.py`.
+
+#### T-004b · Доменные модели: выполнение, настройки, JSON Schema
+**M0 · лейн core-data · P0 · S · зависит от: T-004a**
+**Зона:** `src/requester/core/models/**` (новые модули для §2.9–2.10 и `schema.py`; правки модулей T-004a — только реэкспорт), `tests/unit/models/**`, `docs/schema/**`, `docs/DATA_MODEL.md` (синхронизация)
+**Читать:** DATA_MODEL.md §1, §2.9–2.10; ARCHITECTURE.md §8
+**Шаги:** шаг 1 (только §2.9–2.10) и шаг 6 родительской карточки T-004.
+**Критерии приёмки:**
+- [ ] Модели §2.9–2.10 с теми же правилами сериализации, round-trip там, где модель сохраняемая.
+- [ ] `uv run python -m requester.core.models.schema` создаёт `docs/schema/*.json`.
+- [ ] `mypy --strict` чистый для `core/models`.
 
 ### T-005 · UI-фундамент: токены, темы, иконки, шрифты
 **M0 · лейн ui · P0 · M · зависит от: T-001**

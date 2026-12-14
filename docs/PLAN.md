@@ -62,7 +62,7 @@
 
 ### 3.1 Корпоративная сеть и uv (учесть в T-001, описать в README)
 - **Зеркало PyPI:** `[[tool.uv.index]]` в `pyproject.toml` или переменная `UV_INDEX_URL` / `UV_DEFAULT_INDEX`.
-- **Корпоративный CA (MITM-прокси):** `UV_NATIVE_TLS=1` (или `--native-tls`) — uv будет использовать хранилище сертификатов ОС.
+- **Корпоративный CA (MITM-прокси):** `UV_SYSTEM_CERTS=1` (в uv < 0.12 — `UV_NATIVE_TLS=1`) (или `--native-tls`) — uv будет использовать хранилище сертификатов ОС.
 - **Прокси:** `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`.
 - **Скачивание Python:** `uv python install 3.14` берёт сборки с GitHub. Если GitHub закрыт — поставить Python 3.14 штатно (python.org или корпоративный каталог ПО) и выставить `UV_PYTHON_DOWNLOADS=never`; либо зеркало через `UV_PYTHON_INSTALL_MIRROR`.
 
