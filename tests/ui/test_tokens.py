@@ -71,7 +71,9 @@ def test_primary_text_contrast_on_selected_row(theme):
 
 @pytest.mark.parametrize("theme", sorted(THEMES))
 def test_text_on_accent_readable_for_semibold_button_text(theme):
-    # WCAG "large text" (>= 14px bold) needs 3:1; the button label is 13px semibold.
+    # Known deviation: WCAG "large text" starts at 18.66px bold; the 13px semibold button label
+    # on the spec accent colours only reaches the non-text/UI-component threshold of 3:1
+    # (see STATUS.md Q-7). Tokens come from UI_SPEC and are intentionally not changed.
     tokens = tokens_for(theme)
     assert contrast_ratio(tokens.text_on_accent, tokens.accent_primary) >= 3.0
     assert contrast_ratio(tokens.text_on_accent, tokens.accent_primary_hover) >= 3.0

@@ -5,7 +5,7 @@ Run: ``uv run python -m requester.ui.theme.gallery``.
 
 import sys
 
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush
 from PySide6.QtWidgets import (
     QApplication,
@@ -49,10 +49,6 @@ THEME_CHOICES: tuple[tuple[str, ThemeMode], ...] = (
     ("Dark", "dark"),
     ("Light", "light"),
 )
-
-
-def _tr(text: str) -> str:
-    return QCoreApplication.translate("Gallery", text)
 
 
 class GalleryWindow(QMainWindow):
