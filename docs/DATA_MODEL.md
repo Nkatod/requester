@@ -173,7 +173,21 @@ Example
   id, name
   request: ExampleRequest               # method, url (Url), headers, body — снимок
   response: ExampleResponse             # status, reason, headers: list[Header], body: str, body_language
+
+ExampleRequest:  method: str = "GET", url: Url, headers: list[Header] = [], body: Body = Body()
+ExampleResponse: status: int, reason: str = "", headers: list[Header] = [], body: str = "",
+                 body_language: "text" | "json" | "xml" | "html" | "javascript" = "text"
 ```
+
+### 2.8.1 Реализация (`requester.core.models`, T-004a)
+
+- Модели лежат в `src/requester/core/models/` (`collection`, `url`, `body`, `auth`, `scripts`, `variables`, `request_settings`, `example`), всё публичное реэкспортируется из `requester.core.models`.
+- Поле JSON `schema` в Python называется `schema_` (иначе оно затеняет `BaseModel.schema`); `alias="schema"`, наружу всегда пишется `schema`. Конструировать можно и `Collection(schema=...)`, и `Collection(schema_=...)`.
+- `to_json(model) -> str` и `from_json(text, model_type=None)`: без `model_type` тип определяется по ключу `schema` (`Collection`, `Environment`, `Globals`) или `kind` (`Folder`, `Request`); для остальных моделей тип указывается явно. Ошибки данных — `requester.core.errors.ValidationError` (в `details` — пути полей без значений, чтобы не светить секреты).
+- Поля, которые пишутся всегда: `schema`, `id`, `name`, `kind` (набор `ALWAYS_DUMP` у модели); остальное — по правилу `exclude_defaults`. Поля без значения по умолчанию (`url`, `key`, `value` у `QueryParam`/`Header`/`KeyValue`, `type` у `Auth`, `event`/`language` у `Script`) пишутся всегда.
+- Нормализация при присваивании и загрузке: `Request.method` (и `ExampleRequest.method`) приводится к верхнему регистру; `disabled_auto_headers` — к нижнему. `max_redirects >= 0`, `timeout_ms >= 0`.
+- Значения по умолчанию `verify_ssl` и `follow_redirects` в `RequestSettings` — `None`; эффективные значения (SSL verify = `true`, follow redirects = `true`) задаёт `AppSettings` (§2.10).
+- Обход дерева (`requester.core.models`): `iter_items(container)` — в глубину, родители перед детьми; `find_item(collection, id) -> (item, parent_chain) | None` (цепочка — папки от верхнего уровня до непосредственного родителя, без самой коллекции); `path_names(collection, item_or_id) -> list[str] | None` — имена от верхнего уровня до элемента, имя коллекции не включается.
 
 ### 2.9 Данные выполнения (не пишутся в воркспейс, кроме истории)
 
