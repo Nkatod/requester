@@ -388,6 +388,16 @@ AppSettings
 }
 ```
 
+### 3.1 Реализация (`requester.core.storage`, T-017a)
+
+- `Workspace.open(path)` / `Workspace.create(path, name)`; репозитории `ws.collections` (`CollectionRepo`), `ws.environments` (`EnvironmentRepo`), `ws.globals` (`GlobalsRepo`). `LocalStateRepo` и current values — T-017b. `ws.ensure_local_dir()` создаёт `.local/` с `.gitignore` (`*`). Все методы синхронные, потокобезопасные (общий `RLock` воркспейса), без глобального состояния.
+- Файл `requester.workspace.json` описан моделью `WorkspaceInfo` (`schema`, `id`, `name`, `created_at`, `collections_order`, `environments_order`; пустые списки порядка не пишутся, §1).
+- Индекс репозитория — снимок `(id, name, файл, mtime_ns + size)` на момент `open`/`reload()`/собственной записи; сами модели читаются с диска при `get(id)` (каждый раз новый объект). `entries()` — порядок из `*_order`, не перечисленные в нём — в конце по имени.
+- Запись: `<имя>.<pid>.tmp` → `fsync` → `os.replace`; перед заменой предыдущая версия копируется в `<файл>.bak` (сбой бэкапа запись не блокирует). Имя файла `<slug>--<8 символов id>.json`; при совпадении имени у другого id префикс id удлиняется (12, 16, … символов). Смена имени — запись в новый файл, старый становится `.bak` нового.
+- Внешние изменения: если файл отличается от снимка (mtime или размер) или удалён, `get`/`save` бросают `ConflictError`; `reload()` пересканирует папку и возвращает `ExternalChanges(added, changed, removed)`; `save(..., overwrite=True)` перезаписывает чужую версию (она остаётся в `.bak`). Метаданные воркспейса (имя, порядок) при внешней правке подхватываются молча.
+- Нечитаемые/невалидные файлы не мешают открыть воркспейс: попадают в `problems` (`LoadProblem`: `invalid`, `newer_version`, `duplicate`); текст ошибок не содержит значений из файла. Два файла с одним `id` — побеждает более новый по mtime, второй — `duplicate`.
+- Файлы в `collections/` и `environments/` без расширения `.json` (`.bak`, `.tmp`) и скрытые (`.name.json`) игнорируются.
+
 ## 4. Переменные
 
 ### 4.1 Области видимости (узкая побеждает)
@@ -499,5 +509,6 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схем
 - Каждый файл содержит `schema: "requester.<kind>/<N>"`.
 - Реестр миграций `core.storage.migrations`: функции `migrate_<kind>_<N>_to_<N+1>(data: dict) -> dict`.
 - При открытии воркспейса файлы старых версий мигрируются в памяти; при первой записи сохраняются в новой версии, старый файл — в `*.bak`.
-- Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением.
+- Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением (если он всё ещё укладывается в текущую модель; иначе — `LoadProblem(invalid)`). Для `requester.workspace.json` новее известной версии — весь воркспейс только для чтения.
+- Реализация: `MigrationRegistry` (`register(kind, from_version)`, `migrate`), общий экземпляр `MIGRATIONS`; шаги не должны вставлять в ошибки значения из файла. Версии «kind» — `workspace`, `collection`, `environment`, `globals` (T-017b добавит `local-state` через `declare`).
 - Изменение формата без миграции и теста на неё не принимается (DoD).
