@@ -121,11 +121,11 @@
 **Читать:** DATA_MODEL.md §1, §2.1–2.8, §3, §9; ARCHITECTURE.md §8
 **Шаги:** шаги 1 (только §2.1–2.8), 2, 3, 4, 5 родительской карточки T-004.
 **Критерии приёмки:**
-- [ ] Round-trip `from_json(to_json(x)) == x` для всех сохраняемых моделей §2.1–2.8.
-- [ ] Значения по умолчанию совпадают с Postman (SSL verify, follow redirects, max redirects 10, encode URL, auth: запрос/папка — inherit, коллекция — noauth).
-- [ ] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
-- [ ] Иерархия ошибок из ARCHITECTURE.md §8 есть, у ошибок для пользователя — `user_message`.
-- [ ] `mypy --strict` чистый для `core/models` и `core/errors.py`.
+- [x] Round-trip `from_json(to_json(x)) == x` для всех сохраняемых моделей §2.1–2.8.
+- [x] Значения по умолчанию совпадают с Postman (SSL verify, follow redirects, max redirects 10, encode URL, auth: запрос/папка — inherit, коллекция — noauth).
+- [x] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
+- [x] Иерархия ошибок из ARCHITECTURE.md §8 есть, у ошибок для пользователя — `user_message`.
+- [x] `mypy --strict` чистый для `core/models` и `core/errors.py`.
 
 #### T-004b · Доменные модели: выполнение, настройки, JSON Schema
 **M0 · лейн core-data · P0 · S · зависит от: T-004a**
