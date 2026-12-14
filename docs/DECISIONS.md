@@ -23,6 +23,7 @@
 - Решение: PySide6 (официальные биндинги Qt, LGPL), Qt Widgets. Минимальная версия 6.10 (в ней заявлена поддержка Python 3.14).
 - Альтернативы: QML/Qt Quick (сложнее таблицы и редакторы, меньше готовых виджетов); Textual (TUI, не похож на Postman); NiceGUI/Flet/pywebview (web-стек, локальный сервер или внешний рантайм, тяжелее поставка); Tkinter (бедные виджеты); Dear PyGui (слабое редактирование текста); PyQt6 (GPL/коммерческая лицензия).
 - Последствия: редактор кода пишем сами на `QPlainTextEdit` (QScintilla для PySide6 нет); вся стилизация — через QSS из токенов.
+- Уточнение (2026-12-14, менеджер, по итогам T-002): ставим `pyside6-essentials` вместо мета-пакета `pyside6`. Мета-пакет тянет `pyside6-addons` (WebEngine/Chromium, PDF и др.): ~690 МБ на диске против ~225 МБ; нужные нам QtCore/QtGui/QtWidgets/QtSvg/QtNetwork/QtTest в essentials есть. Если позже понадобится модуль из addons — добавить `pyside6-addons` отдельно с записью здесь. При переходе с мета-пакета в существующем `.venv` Qt может перестать импортироваться (общие файлы удалены) — лечится `uv sync --reinstall-package pyside6-essentials --reinstall-package shiboken6`.
 
 ## ADR-002 — HTTP-движок: httpx2 + truststore за интерфейсом `HttpTransport`
 - Статус: **Accepted** (спайк T-002 заменил предварительный выбор niquests на httpx2)
