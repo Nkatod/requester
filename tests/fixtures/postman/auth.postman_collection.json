@@ -1,0 +1,455 @@
+{
+  "info": {
+    "_postman_id": "9a7b6c5d-1e2f-4a3b-8c4d-5e6f7a8b9c03",
+    "name": "Auth modes",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Inherits from collection",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/bearer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "bearer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Basic folder",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          {
+            "key": "username",
+            "value": "alice",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "value": "s3cret",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Inherits from folder",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/basic-auth/alice/s3cret",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "basic-auth",
+                "alice",
+                "s3cret"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Overrides: no auth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Per-request types",
+      "item": [
+        {
+          "name": "API key in header",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-Api-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "API key in query",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "api_key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "query",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bearer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bearer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bearer"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "abc.def.ghi",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Basic",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/basic-auth/bob/pa55",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "basic-auth",
+                "bob",
+                "pa55"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "bob",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "pa55",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Digest",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/digest-auth/auth/bob/pa55/MD5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "digest-auth",
+                "auth",
+                "bob",
+                "pa55",
+                "MD5"
+              ]
+            },
+            "auth": {
+              "type": "digest",
+              "digest": [
+                {
+                  "key": "username",
+                  "value": "bob",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "pa55",
+                  "type": "string"
+                },
+                {
+                  "key": "realm",
+                  "value": "requester",
+                  "type": "string"
+                },
+                {
+                  "key": "algorithm",
+                  "value": "MD5",
+                  "type": "string"
+                },
+                {
+                  "key": "qop",
+                  "value": "auth",
+                  "type": "string"
+                },
+                {
+                  "key": "nonce",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "nonceCount",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "clientNonce",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "opaque",
+                  "value": "",
+                  "type": "string"
+                },
+                {
+                  "key": "disableRetryRequest",
+                  "value": false,
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "OAuth 2.0",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "string"
+                },
+                {
+                  "key": "accessTokenUrl",
+                  "value": "{{baseUrl}}/oauth2/token",
+                  "type": "string"
+                },
+                {
+                  "key": "clientId",
+                  "value": "my-client",
+                  "type": "string"
+                },
+                {
+                  "key": "clientSecret",
+                  "value": "{{clientSecret}}",
+                  "type": "string"
+                },
+                {
+                  "key": "scope",
+                  "value": "read",
+                  "type": "string"
+                },
+                {
+                  "key": "tokenName",
+                  "value": "My token",
+                  "type": "string"
+                },
+                {
+                  "key": "addTokenTo",
+                  "value": "header",
+                  "type": "string"
+                },
+                {
+                  "key": "client_authentication",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "AWS Signature",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "awsv4",
+              "awsv4": [
+                {
+                  "key": "accessKey",
+                  "value": "AKIDEXAMPLE",
+                  "type": "string"
+                },
+                {
+                  "key": "secretKey",
+                  "value": "{{awsSecret}}",
+                  "type": "string"
+                },
+                {
+                  "key": "region",
+                  "value": "us-east-1",
+                  "type": "string"
+                },
+                {
+                  "key": "service",
+                  "value": "execute-api",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hawk (unsupported)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            },
+            "auth": {
+              "type": "hawk",
+              "hawk": [
+                {
+                  "key": "authId",
+                  "value": "dh37fgj492je",
+                  "type": "string"
+                },
+                {
+                  "key": "authKey",
+                  "value": "werxhqb98rpaxn39848xrunpaw3489ruxnpa98w4rxn",
+                  "type": "string"
+                },
+                {
+                  "key": "algorithm",
+                  "value": "sha256",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "token",
+      "value": "collection-token"
+    },
+    {
+      "key": "apiKey",
+      "value": "k-123"
+    }
+  ]
+}

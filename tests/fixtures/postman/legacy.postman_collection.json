@@ -1,0 +1,73 @@
+{
+  "info": {
+    "_postman_id": "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a06",
+    "name": "Legacy v2.0",
+    "description": "Exported by an old Postman: string URLs, string headers.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Old folder",
+      "description": "plain string description",
+      "item": [
+        {
+          "name": "Plain URL request",
+          "request": {
+            "url": "http://127.0.0.1:8765/echo?a=1&b=two",
+            "method": "GET",
+            "header": "Accept: application/json\nX-Legacy: yes",
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            },
+            "description": "headers as one string"
+          }
+        },
+        {
+          "name": "Header array",
+          "request": {
+            "url": "http://127.0.0.1:8765/echo",
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "description": "json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"legacy\": true}"
+            }
+          }
+        },
+        {
+          "name": "Urlencoded",
+          "request": {
+            "url": "http://127.0.0.1:8765/echo",
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "x",
+                  "value": "1"
+                },
+                {
+                  "key": "y",
+                  "value": "2",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Request given only as a string",
+      "request": "http://127.0.0.1:8765/status/200"
+    }
+  ]
+}

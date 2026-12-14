@@ -1,0 +1,166 @@
+{
+  "info": {
+    "_postman_id": "1b2c3d4e-5f60-4718-9a0b-c1d2e3f4a504",
+    "name": "Scripts",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "console.log('collection pre-request');",
+          "pm.variables.set('startedAt', Date.now());"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('status is not 5xx', function () {",
+          "    pm.expect(pm.response.code).to.be.below(500);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Folder with scripts",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "console.log('folder pre-request');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('has body', () => pm.response.to.have.body());"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Signed request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Signature",
+                "value": "{{signature}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const sig = CryptoJS.HmacSHA256(pm.request.url.toString(), pm.environment.get('secret'));",
+                  "pm.variables.set('signature', sig.toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('echo has the signature header', function () {",
+                  "    pm.expect(json.headers.map(h => h[0])).to.include('X-Signature');",
+                  "});",
+                  "pm.environment.set('lastPath', json.path);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Disabled script",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/echo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "echo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "throw new Error('should not run');"
+                ]
+              },
+              "disabled": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Test only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/status/201",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "status",
+            "201"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('created', () => pm.response.to.have.status(201));",
+              "pm.test('fast', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    }
+  ]
+}
