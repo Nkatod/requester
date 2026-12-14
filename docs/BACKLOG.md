@@ -107,10 +107,10 @@
 5. `core/errors.py` — иерархия исключений из ARCHITECTURE.md §8.
 6. Экспорт JSON Schema моделей: `uv run python -m requester.core.models.schema` → `docs/schema/*.json` (для справки).
 **Критерии приёмки:**
-- [ ] Round-trip `from_json(to_json(x)) == x` для всех сохраняемых моделей (property-based или таблица примеров).
-- [ ] Значения по умолчанию совпадают с Postman (SSL verify, follow redirects, max redirects 10, encode URL, auth: запрос/папка — inherit, коллекция — noauth).
-- [ ] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
-- [ ] `mypy --strict` чистый для `core/models`.
+- [x] Round-trip `from_json(to_json(x)) == x` для всех сохраняемых моделей (property-based или таблица примеров).
+- [x] Значения по умолчанию совпадают с Postman (SSL verify, follow redirects, max redirects 10, encode URL, auth: запрос/папка — inherit, коллекция — noauth).
+- [x] Пример коллекции из DATA_MODEL.md §3 загружается без ошибок (тест).
+- [x] `mypy --strict` чистый для `core/models`.
 **Вне задачи:** логика синхронизации URL (T-010), хранение (T-017).
 
 > **Разбита на T-004a и T-004b** (менеджер, 2026-12-14). Родитель станет `DONE`, когда готовы обе части.
@@ -133,9 +133,9 @@
 **Читать:** DATA_MODEL.md §1, §2.9–2.10; ARCHITECTURE.md §8
 **Шаги:** шаг 1 (только §2.9–2.10) и шаг 6 родительской карточки T-004.
 **Критерии приёмки:**
-- [ ] Модели §2.9–2.10 с теми же правилами сериализации, round-trip там, где модель сохраняемая.
-- [ ] `uv run python -m requester.core.models.schema` создаёт `docs/schema/*.json`.
-- [ ] `mypy --strict` чистый для `core/models`.
+- [x] Модели §2.9–2.10 с теми же правилами сериализации, round-trip там, где модель сохраняемая.
+- [x] `uv run python -m requester.core.models.schema` создаёт `docs/schema/*.json`.
+- [x] `mypy --strict` чистый для `core/models`.
 
 ### T-005 · UI-фундамент: токены, темы, иконки, шрифты
 **M0 · лейн ui · P0 · M · зависит от: T-001**
