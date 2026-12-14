@@ -214,3 +214,9 @@ def test_no_password_fields_exist() -> None:
     forbidden = ("password", "passphrase", "secret")
     for model in (ClientCert, ProxySettings):
         assert not [n for n in model.model_fields if any(word in n for word in forbidden)]
+
+
+def test_from_json_autodetects_settings() -> None:
+    from requester.core.models import from_json, to_json
+
+    assert from_json(to_json(AppSettings())) == AppSettings()

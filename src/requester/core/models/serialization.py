@@ -11,6 +11,7 @@ from typing import overload
 from pydantic import ValidationError as PydanticValidationError
 
 from ..errors import ValidationError
+from .app_settings import AppSettings
 from .base import RequesterModel
 from .collection import Collection, Folder, Request
 from .variables import Environment, Globals
@@ -21,6 +22,7 @@ _BY_SCHEMA: dict[str, type[RequesterModel]] = {
     "requester.collection/1": Collection,
     "requester.environment/1": Environment,
     "requester.globals/1": Globals,
+    "requester.settings/1": AppSettings,
 }
 _BY_KIND: dict[str, type[RequesterModel]] = {"folder": Folder, "request": Request}
 
