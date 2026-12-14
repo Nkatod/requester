@@ -1,6 +1,6 @@
 """Self-tests of the test infrastructure: every endpoint answers per docs/TESTING.md section 3.
 
-Only the standard library is used as HTTP client (plus niquests for the HTTP/2 check) so these
+Only the standard library is used as HTTP client (plus httpx2 for the HTTP/2 check) so these
 tests do not depend on the choice of the engine under test.
 """
 
@@ -566,27 +566,28 @@ def test_client_pfx_matches_pem_material(mtls_server: RunningServer) -> None:
     assert pfx[0] is not None and pfx[1] == pem_cert
 
 
+def _h2_get(server: RunningServer, path: str) -> Any:
+    import httpx2
+
+    context = ssl.create_default_context(cafile=str(server.ca_path))
+    with httpx2.Client(http2=True, verify=context) as client:
+        return client.get(server.url(path))
+
+
 def test_http2_server_speaks_h2(
     http2_server: RunningServer, request: pytest.FixtureRequest
 ) -> None:
-    import niquests
-
     assert "http2" in {m.name for m in request.node.iter_markers()}
-    with niquests.Session() as session:
-        reply = session.get(http2_server.url("/echo?x=1"), verify=str(http2_server.ca_path))
+    reply = _h2_get(http2_server, "/echo?x=1")
     assert reply.status_code == 200
-    assert reply.http_version == 20
+    assert reply.http_version == "HTTP/2"
     data = reply.json()
     assert data["http_version"] == "2"
     assert data["query"] == [["x", "1"]]
 
 
 def test_http2_server_close_is_not_supported(http2_server: RunningServer) -> None:
-    import niquests
-
-    with niquests.Session() as session:
-        reply = session.get(http2_server.url("/close"), verify=str(http2_server.ca_path))
-    assert reply.status_code == 501
+    assert _h2_get(http2_server, "/close").status_code == 501
 
 
 # --------------------------------------------------------------------------- proxy
