@@ -28,6 +28,15 @@ dev = [
   "pytest-cov",
   "ruff",
   "mypy",
+  "starlette>=1.10.0",
+  "uvicorn>=0.57.0",
+  "hypercorn>=0.18.0",
+  "trustme>=1.2.1",
+  "syrupy>=7.0.4",
+  "python-multipart>=0.0.34",
+  "brotli>=1.2.1",
+  "jsonschema>=4.26.0",
+  "cryptography>=51.0.1",
 ]
 
 [build-system]
@@ -61,4 +70,15 @@ strict = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
-addopts = "-ra"
+addopts = "-ra --strict-markers --import-mode=importlib"
+pythonpath = ["."]
+markers = [
+  "unit: fast tests of core without network or Qt (auto-applied to tests/unit)",
+  "integration: transport, pipeline and storage against local servers (tests/integration)",
+  "ui: widget tests via pytest-qt, offscreen (tests/ui)",
+  "e2e: end-to-end scenarios (tests/e2e)",
+  "slow: takes more than a few seconds",
+  "http2: needs the HTTP/2 server (auto-applied to tests using http2_server)",
+  "network: uses the real internet; run only manually with --run-network",
+  "windows_only: runs on Windows only",
+]
