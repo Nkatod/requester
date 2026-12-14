@@ -430,6 +430,12 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
               "http_only": true, "same_site": "Lax", "created_at": "…"}]}
 ```
 
+- Реализация — `requester.core.cookies.CookieJar` (T-016). Для `host_only = true` `domain` — хост ответа; иначе значение атрибута `Domain` без ведущей точки, в нижнем регистре, IDN — punycode.
+- Идентичность cookie — `(name, domain, path)`; при замене `created_at` сохраняется. Порядок в файле — порядок создания.
+- Сессионные cookies (`expires = null`) тоже сохраняются; истёкшие в файл не пишутся и при загрузке отбрасываются.
+- Запись атомарная (tmp в той же папке → fsync → replace). Файл более новой схемы → `MigrationError`; отдельные невалидные записи пропускаются с предупреждением в логе (без значений).
+- Список доменов для скриптов (`cookie_allowlist`) лежит в `state.json` (§3), не в этом файле.
+
 ## 6. История (`.local/history.sqlite`)
 
 ```sql
