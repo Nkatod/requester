@@ -326,6 +326,28 @@
 - [ ] Загрузка воркспейса со 100 коллекциями по 50 запросов < 1 с.
 **Вне задачи:** история (T-018), секреты (T-058), корзина (T-087).
 
+> **Разбита на T-017a и T-017b** (менеджер, 2026-12-14). Родитель станет `DONE`, когда готовы обе части.
+
+#### T-017a · Хранилище: воркспейс, репозитории, атомарная запись, миграции
+**M1 · лейн core-data · P0 · M · зависит от: T-004**
+**Зона:** `src/requester/core/storage/**`, `tests/unit/storage/**`, `tests/integration/storage/**`
+**Читать:** DATA_MODEL.md §3, §4.1, §9; ARCHITECTURE.md §7; ADR-004
+**Шаги:** шаги 1, 2 (только `CollectionRepo`, `EnvironmentRepo`, `GlobalsRepo`), 3, 4, 5, 6 родительской карточки T-017.
+**Критерии приёмки:**
+- [ ] CRUD-тесты; исключение посреди записи не портит файл (тест с подменой `os.replace`).
+- [ ] Внешнее изменение файла обнаруживается (`ConflictError`, `reload()`).
+- [ ] Загрузка воркспейса со 100 коллекциями по 50 запросов < 1 с.
+- [ ] Миграции: реестр + тест на фиктивную v0 → v1.
+
+#### T-017b · Хранилище: LocalStateRepo и current values
+**M1 · лейн core-data · P0 · S · зависит от: T-017a**
+**Зона:** `src/requester/core/storage/**` (новые модули `local_state*`), `tests/unit/storage/**`
+**Читать:** DATA_MODEL.md §4.1; ARCHITECTURE.md §7
+**Шаги:** `LocalStateRepo` (current values, активное окружение, раскрытые узлы, allowlist cookies) и шаг 7 родительской карточки T-017 (API `get_current/set_current/persist/reset`, хук для SecretStore T-058).
+**Критерии приёмки:**
+- [ ] Current values переживают перезапуск; `persist/reset` работают по областям.
+- [ ] Хук для SecretStore вызывается для секретных переменных, значения секретов не пишутся в `.local/` открытым текстом при подключённом SecretStore.
+
 ### T-018 · История (SQLite)
 **M1 · лейн core-data · P0 · S · зависит от: T-004**
 **Зона:** `src/requester/core/history/**`, `tests/unit/history/**`
