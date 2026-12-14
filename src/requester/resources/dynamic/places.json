@@ -1,0 +1,15 @@
+{
+  "cities": ["Amsterdam", "Athens", "Austin", "Barcelona", "Berlin", "Boston", "Brussels", "Budapest", "Chicago", "Copenhagen", "Dallas", "Denver", "Dublin", "Edinburgh", "Florence", "Geneva", "Hamburg", "Helsinki", "Houston", "Istanbul", "Kyoto", "Lisbon", "London", "Madrid", "Milan", "Montreal", "Munich", "Oslo", "Paris", "Portland", "Prague", "Rome", "Seattle", "Seoul", "Stockholm", "Sydney", "Tokyo", "Toronto", "Vancouver", "Vienna", "Warsaw", "Zurich"],
+  "street_names": ["Maple", "Oak", "Cedar", "Pine", "Elm", "Washington", "Lake", "Hill", "Park", "River", "Sunset", "Highland", "Church", "Mill", "Spring", "Forest", "Meadow", "Ridge", "Willow", "Main", "Market", "Station", "Garden", "Cherry"],
+  "street_suffixes": ["Street", "Avenue", "Road", "Lane", "Drive", "Court", "Boulevard", "Way", "Place", "Terrace"],
+  "countries": [
+    ["Argentina", "AR"], ["Australia", "AU"], ["Austria", "AT"], ["Belgium", "BE"], ["Brazil", "BR"],
+    ["Canada", "CA"], ["Chile", "CL"], ["China", "CN"], ["Colombia", "CO"], ["Czechia", "CZ"],
+    ["Denmark", "DK"], ["Egypt", "EG"], ["Finland", "FI"], ["France", "FR"], ["Germany", "DE"],
+    ["Greece", "GR"], ["Hungary", "HU"], ["India", "IN"], ["Ireland", "IE"], ["Italy", "IT"],
+    ["Japan", "JP"], ["Kenya", "KE"], ["Mexico", "MX"], ["Netherlands", "NL"], ["New Zealand", "NZ"],
+    ["Norway", "NO"], ["Peru", "PE"], ["Poland", "PL"], ["Portugal", "PT"], ["Romania", "RO"],
+    ["Singapore", "SG"], ["South Africa", "ZA"], ["South Korea", "KR"], ["Spain", "ES"], ["Sweden", "SE"],
+    ["Switzerland", "CH"], ["Turkey", "TR"], ["Ukraine", "UA"], ["United Kingdom", "GB"], ["United States", "US"]
+  ]
+}
