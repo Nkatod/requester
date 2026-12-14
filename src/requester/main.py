@@ -105,9 +105,9 @@ def run_gui(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse arguments and dispatch. Returns the process exit code."""
     args = build_parser().parse_args(argv)
-    logging.basicConfig(level=getattr(logging, args.log_level))
     match args.command:
         case "run":
+            logging.basicConfig(level=getattr(logging, args.log_level))
             print("requester run: not implemented yet", file=sys.stderr)
             return 2
         case _:

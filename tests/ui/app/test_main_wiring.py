@@ -68,7 +68,13 @@ def test_gui_start_and_exit_in_a_subprocess(tmp_path: Path) -> None:
         """
         import sys
         from PySide6.QtWidgets import QApplication
-        QApplication.exec = staticmethod(lambda: 0)   # do not block in the event loop
+        import logging
+
+        def fake_exec() -> int:  # do not block in the event loop
+            logging.getLogger("requester.probe").warning("Authorization: Bearer SUBPROC-LEAK-1")
+            return 0
+
+        QApplication.exec = staticmethod(fake_exec)
         from requester.main import main
         sys.exit(main(["--portable", "--workspace", "ws", "--log-level", "INFO"]))
         """
@@ -87,3 +93,7 @@ def test_gui_start_and_exit_in_a_subprocess(tmp_path: Path) -> None:
     log = (tmp_path / "data" / "logs" / "requester.log").read_text(encoding="utf-8")
     assert "starting" in log
     assert "shutting down" in log
+    assert "SUBPROC-LEAK-1" not in log
+    assert "Authorization: ***" in log
+    # no unredacted console handler (a stray logging.basicConfig would leak the token)
+    assert "SUBPROC-LEAK-1" not in result.stderr
