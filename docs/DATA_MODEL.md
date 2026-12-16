@@ -409,6 +409,14 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 - Значения могут содержать другие переменные — резолв рекурсивный, глубина ≤ 10; цикл → оставить как есть + предупреждение.
 - Неразрешённая переменная остаётся в тексте буквально и попадает в `unresolved_variables`.
 - Динамические переменные `{{$name}}` генерируют новое значение при каждом вхождении.
+- Реализация — `core.variables` (T-011). Решения, которых нет в спецификации Postman (наши, с Postman не сверялись, кроме отмеченного):
+  - **Дубликаты ключа в одной области:** побеждает первая *включённая* запись; выключенный дубликат никогда не скрывает включённый.
+  - **`{{$name}}` и пользовательская переменная с тем же именем:** побеждает встроенная динамическая переменная. Неизвестное `$foo` ищется как обычная переменная, иначе попадает в `unresolved`.
+  - **Вложенные ссылки** резолвятся по полному контексту (все области), а не только по области, где лежит значение.
+  - **Глубина:** ссылка в исходном тексте — глубина 1; значение переменной, найденной на глубине *k*, раскрывается на глубине *k+1*. Цепочка ровно из 10 переменных резолвится; 11-я ссылка остаётся буквально + предупреждение `depth`.
+  - **Предупреждения** (`Resolved.warnings`, без значений переменных — только имена): `cycle` (ссылка ведёт к переменной, которая уже раскрывается), `depth`, `limit` (исчерпан бюджет раскрытий: ≤ 20 000 раскрытий и ≤ 32 Mi символов подставленного текста на один вызов; защита от экспоненциального роста взаимных ссылок). Во всех случаях ссылка остаётся в тексте буквально и в `unresolved` не попадает. В `used` не попадают переменные, которые не были подставлены.
+  - Раскрытие одной и той же нединамической переменной внутри одного вызова `resolve` переиспользуется; значения с `{{$...}}` не кэшируются (новое значение на каждое вхождение).
+  - Значения секретных переменных подставляются в текст, но не попадают в `repr`, логи и тексты предупреждений/ошибок.
 - Где применяется резолв: URL, ключи и значения query, значения path-переменных, ключи и значения заголовков, raw-тело, ключи и значения urlencoded/form-data, пути файлов в form-data и binary, все поля auth. В настройках запроса резолва нет.
 
 ### 4.3 Динамические переменные
@@ -418,6 +426,14 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 Обязательные (T-011): `$guid`, `$randomUUID`, `$timestamp` (Unix, сек), `$isoTimestamp`, `$randomInt` (0–1000), `$randomBoolean`, `$randomAlphaNumeric`, `$randomHexadecimal`, `$randomIP`, `$randomIPV6`, `$randomEmail`, `$randomFirstName`, `$randomLastName`, `$randomFullName`, `$randomUserName`, `$randomPhoneNumber`, `$randomUrl`, `$randomWord`, `$randomLoremSentence`, `$randomColor`.
 
 Желательные: `$randomMACAddress`, `$randomPassword`, `$randomLocale`, `$randomUserAgent`, `$randomSemver`, `$randomNamePrefix`, `$randomNameSuffix`, `$randomExampleEmail`, `$randomCity`, `$randomStreetName`, `$randomStreetAddress`, `$randomCountry`, `$randomCountryCode`, `$randomLatitude`, `$randomLongitude`, `$randomHexColor`, `$randomDomainName`, `$randomDomainWord`, `$randomWords`, `$randomLoremWord`, `$randomLoremParagraph`, `$randomDateFuture`, `$randomDatePast`, `$randomDateRecent`, `$randomPrice`, `$randomCurrencyCode`, `$randomJobTitle`, `$randomCompanyName`, `$randomFileName`, `$randomFileExt`, `$randomMimeType`, `$randomProtocol`, `$randomAbbreviation`.
+
+Форматы (наши решения; сверено с Postman только там, где указано «как в Postman»):
+
+- `$randomAlphaNumeric`, `$randomHexadecimal` — **один** символ (как в Postman); hex в нижнем регистре.
+- `$randomInt` — целое от 0 до 1000 включительно.
+- `$timestamp` — Unix-время в секундах, `$isoTimestamp` и `$randomDate{Future,Past,Recent}` — ISO 8601 в UTC с миллисекундами и `Z` (`2026-12-14T10:30:45.123Z`), **не** JS-формат даты Postman. Future/Past — в пределах года, Recent — в пределах суток назад.
+- `$guid` = `$randomUUID` — UUID v4. `$randomPhoneNumber` — `###-###-####`. `$randomIPV6` — 8 групп по 4 hex-символа.
+- Генераторы не криптостойкие (в том числе `$randomPassword`): случайность и время внедряются (`DynamicSource`), что делает тесты детерминированными.
 
 Каждая переменная имеет описание и пример — для автодополнения.
 
