@@ -100,7 +100,7 @@ tests/
 | Модуль | Ответственность | Публичный API (ориентир) |
 |---|---|---|
 | `core.models` | Все сериализуемые сущности | `Collection`, `Folder`, `Request`, `Environment`, `Variable`, `Auth`, `Body`, `RequestSettings`, `AppSettings`, `ResponseData`, `Timings`… |
-| `core.urlkit` | Разбор URL с `{{vars}}`, синхронизация query, path vars, кодирование | `parse(raw) -> UrlParts`, `build(parts) -> str`, `sync_query(url) -> Url`, `encode(raw, mode)` |
+| `core.urlkit` | Разбор URL с `{{vars}}`, синхронизация query, path vars, кодирование | `parse(raw) -> UrlParts`, `build(parts) -> str`, `sync_query(url) -> Url`, `encode(raw, mode)` (`mode`: `"auto"` \| `"none"`), `apply_raw_change(url, raw)`, `apply_query_change(url, query)`, `extract_path_variables(raw)`, `fill_path_variables(raw, values)`, `ensure_scheme(raw)`, `to_ascii_host(host)` |
 | `core.variables` | Резолв `{{...}}` по областям, динамические переменные, список для автодополнения | `VariableContext`, `resolve(text, ctx) -> Resolved`, `list_variables(ctx)` |
 | `core.auth` | Применение авторизации к подготовленному запросу; схема полей для UI | `AuthHandler` (протокол), `registry.get(type)` |
 | `core.prepare` | Сборка финального запроса: наследование auth, резолв, авто-заголовки, тело | `prepare(request, chain, ctx, settings) -> PreparedRequest` |
@@ -113,6 +113,7 @@ tests/
 | `core.events` | Потокобезопасная шина событий, кольцевой буфер консоли | `EventBus.publish(event)`, `subscribe(cb)` |
 | `app.executor` | asyncio-цикл в отдельном потоке, доставка результатов в UI-поток | `ExecutorBridge.run(coro_factory) -> Job` |
 | `app.services.*` | Команды над данными + Qt-сигналы об изменениях | `WorkspaceService.rename_item(...)`, сигнал `item_changed` |
+**Реализация шины событий (T-019).** Типы событий — frozen-dataclass в `core/events/types.py`; чтобы не конфликтовать с `models.ScriptLog`, `errors.ScriptError` и builtin `Warning`, они названы `ScriptLogEvent`, `ScriptErrorEvent`, `WarningEvent`. События хранят реальные заголовки и URL (консоль показывает их), маскируются `__repr__` и всё, что уходит в logging (`core/events/redaction.py`; можно переиспользовать в `app/logging_setup.py`). `EventBus.publish` — из любого потока, колбэки в потоке публикации; мост в UI-поток и батчинг ~100 мс — в `ConsoleService` (T-023). `ConsoleBuffer` — потокобезопасное кольцо с монотонным `seq`; превью тела ответа в событии — 16 КБ.
 
 ## 4. Пайплайн отправки запроса
 
