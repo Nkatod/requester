@@ -389,8 +389,9 @@ AppSettings
   "current_values": {
     "globals": {"userId": "7"},
     "environment:8b12aa03-…": {"baseUrl": "http://localhost:8080"},
-    "collection:3f2a9c1e-…": {"token": "<в keyring, если secret>"}
+    "collection:3f2a9c1e-…": {"page": "2"}
   },
+  "secret_current": {"collection:3f2a9c1e-…": ["token"]},
   "tree_expanded": ["3f2a9c1e-…", "b1c2d3e4-…"],
   "cookie_allowlist": ["example.com"]
 }
@@ -398,7 +399,7 @@ AppSettings
 
 ### 3.1 Реализация (`requester.core.storage`, T-017a)
 
-- `Workspace.open(path)` / `Workspace.create(path, name)`; репозитории `ws.collections` (`CollectionRepo`), `ws.environments` (`EnvironmentRepo`), `ws.globals` (`GlobalsRepo`). `LocalStateRepo` и current values — T-017b. `ws.ensure_local_dir()` создаёт `.local/` с `.gitignore` (`*`). Все методы синхронные, потокобезопасные (общий `RLock` воркспейса), без глобального состояния.
+- `Workspace.open(path)` / `Workspace.create(path, name)`; репозитории `ws.collections` (`CollectionRepo`), `ws.environments` (`EnvironmentRepo`), `ws.globals` (`GlobalsRepo`). `LocalStateRepo` и current values — T-017b (ниже, §4.1). `ws.ensure_local_dir()` создаёт `.local/` с `.gitignore` (`*`). Все методы синхронные, потокобезопасные (общий `RLock` воркспейса), без глобального состояния.
 - Файл `requester.workspace.json` описан моделью `WorkspaceInfo` (`schema`, `id`, `name`, `created_at`, `collections_order`, `environments_order`; пустые списки порядка не пишутся, §1).
 - Индекс репозитория — снимок `(id, name, файл, mtime_ns + size)` на момент `open`/`reload()`/собственной записи; сами модели читаются с диска при `get(id)` (каждый раз новый объект). `entries()` — порядок из `*_order`, не перечисленные в нём — в конце по имени.
 - Запись: `<имя>.<pid>.tmp` → `fsync` → `os.replace`; перед заменой предыдущая версия копируется в `<файл>.bak` (сбой бэкапа запись не блокирует). Имя файла `<slug>--<8 символов id>.json`; при совпадении имени у другого id префикс id удлиняется (12, 16, … символов). Смена имени — запись в новый файл, старый становится `.bak` нового.
@@ -423,7 +424,12 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 - Выключенная переменная (`enabled=false`) считается отсутствующей.
 - Значение переменной = **current value**, если оно задано, иначе **initial value**.
 - Скрипты читают и пишут current values. Initial value меняется только явно: в редакторе или кнопкой **Persist** («current → initial»). **Reset** — «initial → current».
-- Current values обычных переменных — в `.local/state.json`; secret-переменных — в keyring (после T-058; до этого — тоже в `.local`).
+- Current values обычных переменных — в `.local/state.json`; secret-переменных — в `SecretStore` (keyring, T-058).
+- **Реализация (T-017b, `core.storage.LocalStateRepo`).** `LocalStateRepo(ws, secret_store=None, autosave=True)` — по одному на открытый `Workspace` (в `Workspace` не встроен). Файл `.local/state.json` (`requester.local-state/1`, версия объявляется через `ws.migrations.declare("local-state", 1)`): `active_environment_id`, `current_values` (`globals` / `environment:<id>` / `collection:<id>` → `{имя: значение}`), `secret_current` (только **имена** секретных current values по тем же ключам), `tree_expanded`, `cookie_allowlist` (список строк; нормализует `CookieAllowlist`).
+  - API по областям (`VarScope.GLOBAL` — `owner_id=None`; `ENVIRONMENT`/`COLLECTION` — id владельца; `DATA`/`LOCAL`/`DYNAMIC` не хранятся → `ValidationError`): `get_current`, `set_current(..., secret=False)`, `unset_current`, `current_values`, `is_secret`, `reset(scope, owner, names=None)` (удаляет current values — снова действует initial; секреты удаляются и из `SecretStore`), `persist(scope, owner, names=None)` (current → initial в `Globals`/`Environment`/`Collection` через их репозитории; отсутствующие переменные создаются; возвращает `PersistResult(updated, skipped_secrets)`). **`persist` не переносит секреты в файлы воркспейса**: переменные с `type="secret"` и значения, записанные с `secret=True`, пропускаются.
+  - Запись: каждое изменение сразу пишется атомарно (`.bak`, как в §3.1); `with repo.batch():` — одна запись на выходе; `autosave=False` — только по `flush()`. Если запись не удалась, `StorageError`, но изменение остаётся в памяти и уйдёт со следующим `flush()`. Внешние правки `state.json` не отслеживаются (файл принадлежит одному экземпляру приложения, побеждает последняя запись).
+  - **Секреты.** `SecretStore` — протокол `get/set/delete(key)` (`key` = `requester/<workspace id>/<scope key>/<имя>`, значения в ключе нет). `set_current(secret=True)` кладёт значение в хранилище, в файл попадает только имя в `secret_current`; читается из хранилища лениво и кэшируется в памяти. **Без `SecretStore` (до T-058) секретные current values живут только в памяти сессии и на диск не пишутся** (после перезапуска они пусты; поздний `attach_secret_store` переносит их в хранилище). Сбой хранилища не роняет приложение: значение остаётся в памяти, в лог — только тип исключения. Значения секретов не попадают в `repr`, логи и тексты ошибок.
+  - **Повреждённый файл**: приложение открывается, `repo.problem` = `LoadProblem(invalid)`; берётся `state.json.bak`, если он годен, иначе пустое состояние; при первой записи повреждённый файл сохраняется как `state.json.corrupt` (он не заменяет хороший `.bak`). **Файл новее известной версии** — читается, если укладывается в модель (`read_only=True`, `LoadProblem(newer_version)`, изменения живут только в памяти и не пишутся), иначе — игнорируется (`LoadProblem(newer_version)`, пустое состояние в памяти), файл не перезаписывается. Мигрированный файл при первой записи сохраняет оригинал как `state.json.v<N>.bak`.
 - Local-переменные (`pm.variables.set`) временные: живут одно выполнение запроса при одиночной отправке или весь прогон раннера (как в Postman), на диск не пишутся.
 
 ### 4.2 Правила резолва
@@ -559,5 +565,5 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схем
 - Реестр миграций `core.storage.migrations`: функции `migrate_<kind>_<N>_to_<N+1>(data: dict) -> dict`.
 - При открытии воркспейса файлы старых версий мигрируются в памяти; при первой записи сохраняются в новой версии, старый файл — в `*.bak`.
 - Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением (если он всё ещё укладывается в текущую модель; иначе — `LoadProblem(invalid)`). Для `requester.workspace.json` новее известной версии — весь воркспейс только для чтения.
-- Реализация: `MigrationRegistry` (`register(kind, from_version)`, `migrate`), общий экземпляр `MIGRATIONS`; шаги не должны вставлять в ошибки значения из файла. Версии «kind» — `workspace`, `collection`, `environment`, `globals` (T-017b добавит `local-state` через `declare`).
+- Реализация: `MigrationRegistry` (`register(kind, from_version)`, `migrate`), общий экземпляр `MIGRATIONS`; шаги не должны вставлять в ошибки значения из файла. Версии «kind» — `workspace`, `collection`, `environment`, `globals` (`local-state` объявляет `LocalStateRepo` через `declare`, T-017b).
 - Изменение формата без миграции и теста на неё не принимается (DoD).
