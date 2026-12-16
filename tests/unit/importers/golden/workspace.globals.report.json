@@ -1,0 +1,18 @@
+{
+  "importer_id": "postman.globals",
+  "source_name": "g.json",
+  "counts": {
+    "collections": 0,
+    "folders": 0,
+    "requests": 0,
+    "examples": 0,
+    "environments": 0,
+    "globals": 1,
+    "variables": 3,
+    "secret_variables": 1
+  },
+  "warnings": [],
+  "errors": [],
+  "suppressed_warnings": 0,
+  "suppressed_errors": 0
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "requester.environment/1",
+  "id": "8b12aa03-4c5d-4e6f-8a7b-9c0d1e2f3a07",
+  "name": "Dev",
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "user",
+      "value": "alice"
+    },
+    {
+      "key": "apiToken",
+      "value": "dev-secret-token",
+      "type": "secret"
+    },
+    {
+      "key": "legacyFlag",
+      "value": "1"
+    },
+    {
+      "key": "oldHost",
+      "value": "http://localhost:9999",
+      "enabled": false
+    }
+  ],
+  "extras": {
+    "_postman_variable_scope": "environment",
+    "_postman_exported_at": "2026-01-15T10:20:30.000Z",
+    "_postman_exported_using": "Postman/11.0.0"
+  }
+}

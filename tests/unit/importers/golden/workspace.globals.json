@@ -1,0 +1,19 @@
+{
+  "schema": "requester.globals/1",
+  "variables": [
+    {
+      "key": "userId",
+      "value": "7"
+    },
+    {
+      "key": "globalSecret",
+      "value": "g-secret",
+      "type": "secret"
+    },
+    {
+      "key": "disabledGlobal",
+      "value": "nope",
+      "enabled": false
+    }
+  ]
+}
