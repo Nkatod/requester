@@ -170,10 +170,9 @@ def test_non_utc_clock_is_converted_to_utc() -> None:
 
 def test_random_int_range_is_inclusive_zero_to_thousand() -> None:
     src = source(3)
-    values = [int(generate("$randomInt", src)) for _ in range(5000)]
-    assert min(values) == 0 or min(values) < 5
-    assert max(values) <= 1000
-    assert max(values) > 990
+    values = {int(generate("$randomInt", src)) for _ in range(20_000)}
+    assert min(values) == 0
+    assert max(values) == 1000
 
 
 def test_ipv4_octets_are_in_range() -> None:
