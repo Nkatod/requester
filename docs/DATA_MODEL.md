@@ -458,6 +458,15 @@ CREATE INDEX ix_history_url ON history(url);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схемы
 ```
 
+### 6.1 Реализация (`requester.core.history`, T-018)
+
+- Версия схемы — `meta.schema_version` (сейчас `1`); миграции — `core/history/schema.py`, каждый шаг в своей транзакции; база новее кода → `MigrationError`.
+- `HistoryStore(path, settings, *, tz, clock)`: `add(entry, secrets=()) -> HistoryEntry` (сохранённая, замаскированная и усечённая копия), `get(id)`, `list_grouped_by_day(limit, offset, search) -> list[HistoryDayGroup]`, `count(search)`, `delete(id)`, `delete_day(date)`, `clear()`, `apply_retention()`, `update_settings()`, `close()`. `entry_from_result(...)` собирает `HistoryEntry` из `Request` и `ExecutionResult`.
+- Потоки: методы синхронные и блокирующие; соединение открыто с `check_same_thread=False`, все операции под одним `RLock` — хранилище можно использовать из любых потоков (воркеры `run_blocking`), но не из UI-потока.
+- `limit`/`offset` считаются в записях, а не в группах (день может продолжиться на следующей странице). «День» — календарный день в часовом поясе `tz` (по умолчанию системный). `search` — подстрока без учёта регистра (ASCII) по методу, URL, шаблону URL и статусу; несколько слов — через И.
+- Политика хранения: при открытии, при смене настроек и каждые 100 вставок; `max_entries = 0` и `max_age_days = 0` — без ограничения; `max_body_kb = 0` — тело не хранится (пустое, `response_body_truncated = 1`); `save_response_body = false` — `response_body` равен `NULL`. Флаг `enabled` проверяет вызывающий сервис, хранилище пишет всё, что ему дали.
+- Маскирование (`core/history/masking.py`): значения `Authorization`/`Proxy-Authorization`/`Cookie`/`Set-Cookie`, параметры `token`/`access_token`/`client_secret`/`password` (URL, query, urlencoded- и form-data-тело), секретные поля `auth.configs` (кроме чистых ссылок `{{var}}`), `auth.raw_postman` не сохраняется; плюс каждое вхождение переданных значений `secrets` (в обычном, JSON-экранированном и percent-encoded виде) в URL, снимке запроса, сообщении об ошибке, заголовках и теле ответа. Маскирование выполняется до усечения тела.
+
 ## 7. Секреты (keyring)
 
 - Сервис: `Requester/<workspace-id>` (для настроек приложения — `Requester/app`).
