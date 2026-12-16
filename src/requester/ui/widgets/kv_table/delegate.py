@@ -31,6 +31,11 @@ CHECK_COLUMN_WIDTH = 40
 ACTIONS_COLUMN_WIDTH = 64
 TYPE_SELECTOR_WIDTH = 64
 _BOX = 16
+_PAINTED_STATES = (
+    QStyle.StateFlag.State_MouseOver
+    | QStyle.StateFlag.State_Selected
+    | QStyle.StateFlag.State_HasFocus
+)
 
 type EditorFactory = Callable[[KvField, QWidget], QLineEdit]
 _ANY_INDEX = QModelIndex | QPersistentModelIndex
@@ -90,15 +95,6 @@ class KvDelegate(QStyledItemDelegate):
 
     # --- Painting ---
 
-    def initStyleOption(self, option: QStyleOptionViewItem, index: _ANY_INDEX) -> None:
-        super().initStyleOption(option, index)
-        option.state &= ~(
-            QStyle.StateFlag.State_MouseOver
-            | QStyle.StateFlag.State_Selected
-            | QStyle.StateFlag.State_HasFocus
-        )
-        option.showDecorationSelected = False
-
     def sizeHint(self, option: QStyleOptionViewItem, index: _ANY_INDEX):  # type: ignore[no-untyped-def]
         size = super().sizeHint(option, index)
         size.setHeight(HEIGHTS.table_row)
@@ -123,7 +119,7 @@ class KvDelegate(QStyledItemDelegate):
                     icon("close", "text.secondary").paint(painter, delete_rect(cell))
             case _:
                 self._paint_text_cell(painter, option, index, field)
-        if option.state & QStyle.StateFlag.State_HasFocus:
+        if field != KvField.ACTIONS and option.state & QStyle.StateFlag.State_HasFocus:
             painter.save()
             painter.setPen(QColor(tokens.accent_primary))
             painter.drawRect(cell.adjusted(1, 1, -2, -2))
@@ -152,6 +148,9 @@ class KvDelegate(QStyledItemDelegate):
         spec = model.column_spec(index.column())
         cell = option.rect
         text_option = QStyleOptionViewItem(option)
+        # Hover, selection and focus are painted by ``paint``, not by QSS item states.
+        text_option.state &= ~_PAINTED_STATES
+        text_option.showDecorationSelected = False
         if spec is not None and spec.typed and item is not None:
             text_option.rect = cell.adjusted(0, 0, -TYPE_SELECTOR_WIDTH, 0)
             self._paint_type_selector(painter, cell, item.kind)

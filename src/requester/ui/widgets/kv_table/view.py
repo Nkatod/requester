@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDragMoveEvent,
     QDropEvent,
+    QHoverEvent,
     QKeyEvent,
     QMouseEvent,
     QPainter,
@@ -195,8 +196,13 @@ class KvTableView(QTableView):
                 )
 
     def viewportEvent(self, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.Leave:
+        kind = event.type()
+        if kind in (QEvent.Type.Leave, QEvent.Type.HoverLeave):
             self._set_hover(-1)
+        elif kind in (QEvent.Type.HoverEnter, QEvent.Type.HoverMove) and isinstance(
+            event, QHoverEvent
+        ):
+            self._set_hover(self.rowAt(event.position().toPoint().y()))
         return super().viewportEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -250,7 +256,7 @@ class KvTableView(QTableView):
                     self.pick_files(row)
                 handled = True
         if handled:
-            if model.row_at(row) is not None:
+            if field != KvField.ACTIONS and model.row_at(row) is not None:
                 self.setCurrentIndex(index)
             event.accept()
             return

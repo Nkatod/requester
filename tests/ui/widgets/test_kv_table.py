@@ -3,10 +3,10 @@
 import time
 
 import pytest
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt
-from PySide6.QtGui import QDropEvent, QGuiApplication
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt
+from PySide6.QtGui import QDropEvent, QGuiApplication, QHoverEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLineEdit, QMenu
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu
 
 from requester.ui.widgets.kv_table import (
     KeyValueTable,
@@ -206,6 +206,17 @@ def test_delete_button_removes_row_and_shows_on_hover(table):
         delete_rect(rect).center(),
     )
     assert [r.key for r in table.rows()] == ["a", "c"]
+
+
+def test_hover_events_track_the_row_and_leave_clears_it(table):
+    table.set_rows(three_rows())
+    view = table.table_view
+    point = QPointF(view.visualRect(cell(table, 2, KEY)).center())
+    event = QHoverEvent(QEvent.Type.HoverMove, point, view.viewport().mapToGlobal(point), point)
+    QApplication.sendEvent(view.viewport(), event)
+    assert view.hover_row == 2
+    QApplication.sendEvent(view.viewport(), QEvent(QEvent.Type.HoverLeave))
+    assert view.hover_row == -1
 
 
 def drop_on(table: KeyValueTable, source: int, y: int) -> None:
