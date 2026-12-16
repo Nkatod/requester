@@ -104,7 +104,7 @@ tests/
 | `core.variables` | Резолв `{{...}}` по областям, динамические переменные, список для автодополнения | `VariableContext`, `resolve(text, ctx) -> Resolved`, `list_variables(ctx)` |
 | `core.auth` | Применение авторизации к подготовленному запросу; схема полей для UI | `AuthHandler` (протокол), `registry.get(type)` |
 | `core.prepare` | Сборка финального запроса: наследование auth, резолв, авто-заголовки, тело | `prepare(request, chain, ctx, settings) -> PreparedRequest` |
-| `core.http` | Отправка, редиректы, TLS, прокси, тайминги, нормализация ошибок | `HttpTransport.send(prepared, options) -> RawResponse` |
+| `core.http` | Отправка, редиректы, TLS, прокси, тайминги, нормализация ошибок | `HttpTransport.send(prepared, options=None, *, on_progress=None) -> ResponseData`, `close()`; `TransportOptions.from_settings(app, request_settings)` |
 | `core.cookies` | Хранение и подстановка cookies | `CookieJar.cookie_header_for(url)`, `store_from_response(...)` |
 | `core.execution` | Оркестрация одного выполнения запроса (с хуками для скриптов) | `ExecutionPipeline.execute(...) -> ExecutionResult` |
 | `core.scripting` | Выполнение скриптов, API `pm` | `ScriptEngine.run(units, context, timeout) -> ScriptRunResult` |
@@ -114,6 +114,13 @@ tests/
 | `app.executor` | asyncio-цикл в отдельном потоке, доставка результатов в UI-поток | `ExecutorBridge.run(coro_factory) -> Job` |
 | `app.services.*` | Команды над данными + Qt-сигналы об изменениях | `WorkspaceService.rename_item(...)`, сигнал `item_changed` |
 **Реализация шины событий (T-019).** Типы событий — frozen-dataclass в `core/events/types.py`; чтобы не конфликтовать с `models.ScriptLog`, `errors.ScriptError` и builtin `Warning`, они названы `ScriptLogEvent`, `ScriptErrorEvent`, `WarningEvent`. События хранят реальные заголовки и URL (консоль показывает их), маскируются `__repr__` и всё, что уходит в logging (`core/events/redaction.py`; можно переиспользовать в `app/logging_setup.py`). `EventBus.publish` — из любого потока, колбэки в потоке публикации; мост в UI-поток и батчинг ~100 мс — в `ConsoleService` (T-023). `ConsoleBuffer` — потокобезопасное кольцо с монотонным `seq`; превью тела ответа в событии — 16 КБ.
+
+**Реализация транспорта (T-013a, `requester.core.http`).** `HttpxTransport` (httpx2 + truststore, ADR-002) за протоколом `HttpTransport`; ядро: отправка, ответ, ошибки, отмена; редиректы, CA/mTLS, прокси, `download_to`, `NetworkInfo` и детальные тайминги — T-013b.
+- Уходит ровно `PreparedRequest.headers` (порядок, регистр, дубликаты; метод как записан). Транспорт сам добавляет только отсутствующие `Host` и `Content-Length` (для POST/PUT/PATCH/QUERY без тела — `0`); `User-Agent`, `Accept`, `Accept-Encoding`, `Connection`, `Cookie` — дело `core.prepare`/`core.cookies`. Библиотека ничего не делает сама: нет cookie jar, нет Basic из userinfo URL и `.netrc`, нет env-прокси, нет редиректов (3xx возвращается как есть).
+- `SentRequest` берётся из trace-событий httpcore2 (то, что передано сетевому слою); для HTTP/2 — имена в нижнем регистре, без `host`/`transfer-encoding`. `body_preview` — первые 16 КБ.
+- `TransportOptions` (frozen dataclass): таймауты `timeout_ms` (общий, `asyncio.timeout`), `connect_timeout_ms`, `read_timeout_ms` (0 = нет), `verify_ssl`, `http_version`, `encode_url`, `max_response_size` (байты распакованного тела, 0 = нет; превышение — `TOO_LARGE`), а также поля T-013b (редиректы, CA, клиентские сертификаты, прокси, `download_to`). Секреты (passphrase, пароль прокси) — поля с `repr=False`. Пул клиентов — по `connection_key()` (таймауты и лимиты в ключ не входят).
+- Отмена: `send` поднимает `RequestCancelled` — одновременно `TransportError(kind=CANCELLED)` и `asyncio.CancelledError`, поэтому задача остаётся отменённой (`Job.cancelled`), а код, различающий ошибки по `kind`, видит `CANCELLED`.
+- Логи: логгеры `httpx2`/`httpcore2` зафиксированы на WARNING (на INFO/DEBUG они печатают URL и заголовки); сам транспорт логирует только метод и URL через `redact_url`.
 
 ## 4. Пайплайн отправки запроса
 
