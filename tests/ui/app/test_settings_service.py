@@ -174,3 +174,27 @@ def test_reset_ui_restores_only_the_ui_section(settings_path: Path) -> None:
 def test_reset_unknown_section_is_an_error(settings_path: Path) -> None:
     with pytest.raises(KeyError):
         make_service(settings_path).reset_section("schema_")
+
+
+def test_failed_first_write_is_visible_through_load_warning(tmp_path: Path) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file where the config folder should be", encoding="utf-8")
+    service = make_service(blocker / "cfg" / "settings.json")  # the first write fails
+    assert service.load_warning is not None
+    assert "could not be written" in service.load_warning
+    assert service.get() == AppSettings()  # still works in memory
+
+
+def test_failed_first_write_after_a_broken_file_keeps_both_messages(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text("{ broken", encoding="utf-8")
+    store = SettingsStore(path)
+
+    def failing(settings: AppSettings) -> None:
+        raise StorageError("disk full")
+
+    store.save = failing  # type: ignore[method-assign]
+    service = SettingsService(store, save_delay_ms=0)
+    assert service.load_warning is not None
+    assert "settings.json.bak" in service.load_warning
+    assert "could not be written" in service.load_warning

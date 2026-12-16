@@ -93,13 +93,24 @@ def run_gui(args: argparse.Namespace) -> int:
         return 1
     app.aboutToQuit.connect(context.close)
     window = create_main_window()
-    errors = ErrorDialogPresenter(context.error_reporter, window)
+    # owned by the window (Qt parent), so it lives as long as the window does
+    ErrorDialogPresenter(context.error_reporter, window, parent=window)
     window.show()
     try:
         return app.exec()
     finally:
         context.close()
-        del errors
+
+
+def _configure_cli_logging(level_name: str) -> None:
+    """Console logging for ``requester run``; the handler redacts secrets like the GUI log."""
+    from requester.app.logging_setup import get_redaction_filter
+
+    logging.basicConfig(level=getattr(logging, level_name))
+    redaction = get_redaction_filter()
+    for handler in logging.getLogger().handlers:
+        if redaction not in handler.filters:
+            handler.addFilter(redaction)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -107,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     match args.command:
         case "run":
-            logging.basicConfig(level=getattr(logging, args.log_level))
+            _configure_cli_logging(args.log_level)
             print("requester run: not implemented yet", file=sys.stderr)
             return 2
         case _:

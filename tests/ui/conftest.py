@@ -1,7 +1,10 @@
-<<<<<<< HEAD
-"""Fixtures for tests that need the application layer (docs/TESTING.md section 4)."""
+"""UI test setup: headless Qt, a clean theme state and an isolated application layer.
+
+Application fixtures follow docs/TESTING.md section 4.
+"""
 
 import logging
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,6 +13,24 @@ import pytest
 from requester.app.context import AppContext
 from requester.app.logging_setup import get_redaction_filter
 from requester.app.paths import AppPaths
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture
+def theme_manager(qapp) -> Iterator[ThemeManager]:  # noqa: F821
+    """A ThemeManager on the shared QApplication; stylesheet and palette are reset afterwards."""
+    from requester.ui.theme import ThemeManager, manager
+
+    palette = qapp.palette()
+    font = qapp.font()
+    tm = ThemeManager(qapp)
+    yield tm
+    tm.deleteLater()
+    qapp.setStyleSheet("")
+    qapp.setPalette(palette)
+    qapp.setFont(font)
+    manager._current = "dark"
 
 
 @pytest.fixture(autouse=True)
@@ -45,29 +66,3 @@ def app_context(app_paths: AppPaths) -> Iterator[AppContext]:
     context = AppContext(app_paths, log_level="DEBUG", install_hooks=False)
     yield context
     context.close()
-=======
-"""UI test setup: headless Qt and a clean theme state for every test."""
-
-import os
-from collections.abc import Iterator
-
-import pytest
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-
-@pytest.fixture
-def theme_manager(qapp) -> Iterator[ThemeManager]:  # noqa: F821
-    """A ThemeManager on the shared QApplication; stylesheet and palette are reset afterwards."""
-    from requester.ui.theme import ThemeManager, manager
-
-    palette = qapp.palette()
-    font = qapp.font()
-    tm = ThemeManager(qapp)
-    yield tm
-    tm.deleteLater()
-    qapp.setStyleSheet("")
-    qapp.setPalette(palette)
-    qapp.setFont(font)
-    manager._current = "dark"
->>>>>>> v0.1
