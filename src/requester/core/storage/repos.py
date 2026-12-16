@@ -27,6 +27,8 @@ from .atomic import (
     FileStamp,
     atomic_write_bytes,
     backup_path,
+    copy_durable,
+    is_json,
     replace_file,
     stat_stamp,
 )
@@ -94,6 +96,8 @@ class _Record:
     name: str = ""
     read_only: bool = False
     problem: LoadProblem | None = None
+    version: int | None = None  # schema version found on disk, only while ``migrated``
+    migrated: bool = False  # loaded from an older format; the file has not been rewritten yet
 
 
 def _check_unchanged(path: Path, expected: FileStamp | None) -> None:
@@ -224,6 +228,10 @@ class _EntityRepo[T: (Collection, Environment)]:
                 _check_unchanged(rec.path, rec.stamp)
             old_path = rec.path
             path = self._free_path(model, current=old_path)
+            if rec.migrated:
+                # First rewrite of an old-format file: keep the original for good (the rolling
+                # .bak is replaced by the next save).
+                copy_durable(old_path, path.with_name(f"{path.name}.v{rec.version}.bak"))
             self._write(path, model, backup=True)
             if path != old_path:
                 self._retire(old_path, successor=path)
@@ -238,21 +246,28 @@ class _EntityRepo[T: (Collection, Environment)]:
             return self.save(model, overwrite=overwrite)
 
     def delete(self, entity_id: str) -> None:
-        """Delete the entity's file and its ``.bak`` (the trash is a later task, T-087)."""
+        """Delete the entity: every file with this id (also duplicates) is moved aside.
+
+        Until the trash exists (T-087) the last content stays recoverable as
+        ``<file>.deleted.bak`` next to it; the rolling ``<file>.bak`` is left in place.
+        """
         with self._lock:
             self._ensure_writable()
             rec = self._record(entity_id)
             self._ensure_entry_writable(rec)
-            try:
-                rec.path.unlink(missing_ok=True)
-                backup_path(rec.path).unlink(missing_ok=True)
-            except OSError as exc:
-                raise StorageError(
-                    f"Cannot delete {rec.path.name}",
-                    path=rec.path,
-                    user_message="Cannot delete the file.",
-                ) from exc
-            del self._records[rec.path]
+            doomed = [r for r in self._records.values() if r.id == entity_id]
+            for victim in doomed:
+                try:
+                    replace_file(
+                        victim.path, victim.path.with_name(victim.path.name + ".deleted.bak")
+                    )
+                except OSError as exc:
+                    raise StorageError(
+                        f"Cannot delete {victim.path.name}",
+                        path=victim.path,
+                        user_message="Cannot delete the file.",
+                    ) from exc
+                del self._records[victim.path]
             self._reindex()
             self._set_order([i for i in self._get_order() if i != entity_id])
 
@@ -355,6 +370,8 @@ class _EntityRepo[T: (Collection, Environment)]:
             problem = LoadProblem(path, "invalid", exc.user_message, exc.details)
             return _Record(path, stamp, problem=problem)
         rec = _Record(path, stamp, loaded.model.id, loaded.model.name, loaded.read_only)
+        if loaded.migrated:
+            rec.migrated, rec.version = True, loaded.version
         if loaded.read_only:
             rec.problem = LoadProblem(
                 path,
@@ -411,13 +428,22 @@ class _EntityRepo[T: (Collection, Environment)]:
         return self._by_id[model.id]
 
     def _retire(self, old: Path, *, successor: Path) -> None:
-        """After a rename: the old file becomes the successor's ``.bak``."""
+        """After a rename: the old file becomes the successor's ``.bak``.
+
+        A damaged old file (not valid JSON) becomes ``.corrupt`` instead and the old ``.bak``
+        is carried over, so the last good version survives the rename.
+        """
         try:
-            replace_file(old, backup_path(successor))
-            backup_path(old).unlink(missing_ok=True)
+            if is_json(old.read_bytes()):
+                replace_file(old, backup_path(successor))
+                backup_path(old).unlink(missing_ok=True)
+            else:
+                replace_file(old, successor.with_name(successor.name + ".corrupt"))
+                if backup_path(old).exists():
+                    replace_file(backup_path(old), backup_path(successor))
         except OSError:
             # The data is saved under the new name; a leftover old file is resolved on the
-            # next load as a duplicate id (the newer file wins).
+            # next reload as a duplicate id (the newer file wins).
             _log.warning("Could not remove the old file %s after a rename", old.name)
 
 
@@ -491,6 +517,13 @@ class GlobalsRepo:
                 )
             if not overwrite:
                 _check_unchanged(self._path, self._stamp)
+                if self._problem is not None and self._problem.kind == "invalid":
+                    raise StorageError(
+                        f"{self._path.name} is unusable; refusing to overwrite it",
+                        path=self._path,
+                        user_message="The globals file is damaged. Fix it or overwrite it "
+                        "explicitly.",
+                    )
             atomic_write_bytes(self._path, to_json(model).encode("utf-8"))
             self._stamp = stat_stamp(self._path)
             self._read_only = False

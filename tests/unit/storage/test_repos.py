@@ -131,20 +131,45 @@ def test_foreign_file_with_wanted_name_is_not_overwritten(ws: Workspace) -> None
     assert squatter.read_text(encoding="utf-8") == "not ours"
 
 
-def test_delete_removes_file_bak_and_order_entry(ws: Workspace) -> None:
+def test_delete_moves_the_file_aside_and_updates_the_order(ws: Workspace) -> None:
     a, b = make_collection("A"), make_collection("B")
     info = ws.collections.create(a)
     ws.collections.create(b)
     ws.collections.save(ws.collections.get(a.id))  # creates the .bak
-    assert info.path.with_name(info.path.name + ".bak").exists()
+    content = info.path.read_text(encoding="utf-8")
 
     ws.collections.delete(a.id)
 
     assert a.id not in ws.collections
-    assert list(info.path.parent.glob(f"*{a.id[:8]}*")) == []
+    assert not info.path.exists()
+    # the last content stays recoverable, the rolling backup is untouched
+    deleted = info.path.with_name(info.path.name + ".deleted.bak")
+    assert deleted.read_text(encoding="utf-8") == content
+    assert info.path.with_name(info.path.name + ".bak").exists()
     assert ws.info.collections_order == [b.id]
     with pytest.raises(StorageError):
         ws.collections.delete(a.id)
+    reopened = Workspace.open(ws.root)
+    assert names(reopened.collections.entries()) == ["B"]
+    assert reopened.collections.problems == []  # leftovers are not scanned
+
+
+def test_delete_removes_every_file_with_the_same_id(ws: Workspace) -> None:
+    collection = make_collection("Dup")
+    info = ws.collections.create(collection)
+    twin = ws.root / "collections" / "dup-copy--1.json"
+    twin.write_text(to_json(collection), encoding="utf-8")
+    reopened = Workspace.open(ws.root)
+    assert [p.kind for p in reopened.collections.problems] == ["duplicate"]
+
+    reopened.collections.delete(collection.id)
+
+    assert collection.id not in reopened.collections
+    assert not info.path.exists()
+    assert not twin.exists()
+    again = Workspace.open(ws.root)  # nothing is resurrected
+    assert len(again.collections) == 0
+    assert again.collections.problems == []
 
 
 def test_files_are_valid_canonical_json(ws: Workspace) -> None:
@@ -482,3 +507,102 @@ def test_newer_file_with_unknown_fields_is_a_problem(ws: Workspace) -> None:
 def test_file_of_another_kind_is_rejected(ws: Workspace) -> None:
     (ws.root / "collections" / "x--1.json").write_text('{"schema": "postman/2.1"}', "utf-8")
     assert [p.kind for p in Workspace.open(ws.root).collections.problems] == ["invalid"]
+
+
+# ----------------------------------------------------------------------------- data safety
+
+
+def test_overwrite_never_destroys_the_last_good_backup(ws: Workspace) -> None:
+    collection = make_collection("A")
+    info = ws.collections.create(collection)
+    edited = collection.model_copy(deep=True)
+    edited.description = "v2"
+    ws.collections.save(edited)  # .bak = v1
+    good_backup = info.path.with_name(info.path.name + ".bak").read_text(encoding="utf-8")
+    touch_externally(info.path, "{garbage")
+
+    ws.collections.save(edited, overwrite=True)
+
+    assert info.path.with_name(info.path.name + ".bak").read_text(encoding="utf-8") == good_backup
+    assert info.path.with_name(info.path.name + ".corrupt").read_text(encoding="utf-8") == (
+        "{garbage"
+    )
+    assert ws.collections.get(collection.id) == edited
+
+
+def test_rename_of_a_damaged_file_keeps_the_last_good_backup(ws: Workspace) -> None:
+    collection = make_collection("Old")
+    info = ws.collections.create(collection)
+    ws.collections.save(collection)  # creates .bak
+    good_backup = info.path.with_name(info.path.name + ".bak").read_text(encoding="utf-8")
+    touch_externally(info.path, "{garbage")
+
+    ws.collections.save(collection.model_copy(update={"name": "New"}), overwrite=True)
+
+    new_path = ws.collections.info(collection.id).path
+    assert new_path.with_name(new_path.name + ".bak").read_text(encoding="utf-8") == good_backup
+    assert new_path.with_name(new_path.name + ".corrupt").read_text(encoding="utf-8") == (
+        "{garbage"
+    )
+
+
+def test_deeply_nested_file_is_a_problem_in_open_and_reload(ws: Workspace) -> None:
+    good = make_collection("Good")
+    ws.collections.create(good)
+    nested = ws.root / "collections" / "nested--1.json"
+    nested.write_text("[" * 100_000, encoding="utf-8")
+
+    reopened = Workspace.open(ws.root)
+    assert names(reopened.collections.entries()) == ["Good"]
+    assert [p.path.name for p in reopened.collections.problems] == ["nested--1.json"]
+
+    nested.unlink()
+    assert not reopened.collections.reload().added
+    nested.write_text("[" * 100_000, encoding="utf-8")
+    assert not reopened.collections.reload().added  # must not raise
+    assert [p.path.name for p in reopened.collections.problems] == ["nested--1.json"]
+    assert reopened.collections.problems[0].message
+    assert "[[[" not in reopened.collections.problems[0].details
+
+
+def test_deeply_nested_valid_structure_is_a_problem_not_a_crash(ws: Workspace) -> None:
+    depth = 5_000
+    text = (
+        '{"schema": "requester.collection/1", "id": "x", "name": "n", "items": '
+        + '[{"kind": "folder", "id": "f", "name": "f", "items": ' * depth
+        + "[]"
+        + "}]" * depth
+        + "}"
+    )
+    (ws.root / "collections" / "deep--1.json").write_text(text, encoding="utf-8")
+    reopened = Workspace.open(ws.root)
+    assert [p.path.name for p in reopened.collections.problems] == ["deep--1.json"]
+    assert len(reopened.collections) == 0
+
+
+def test_second_save_after_migration_keeps_the_original_old_version(ws: Workspace) -> None:
+    collection = make_collection("Legacy")
+    path = _write_v0(ws.root, collection)
+    original = path.read_text(encoding="utf-8")
+    reopened = Workspace.open(ws.root, migrations=_v0_registry())
+
+    reopened.collections.save(collection)
+    edited = collection.model_copy(update={"description": "later"})
+    reopened.collections.save(edited)
+    reopened.collections.save(edited)
+
+    new_path = reopened.collections.info(collection.id).path
+    keeper = new_path.with_name(new_path.name + ".v0.bak")
+    assert keeper.read_text(encoding="utf-8") == original
+    assert new_path.with_name(new_path.name + ".bak").read_text(encoding="utf-8") != original
+
+
+def test_migration_step_returning_a_non_dict_is_a_problem(ws: Workspace) -> None:
+    _write_v0(ws.root, make_collection("Legacy"))
+    registry = MigrationRegistry()
+    registry.register("collection", 0)(lambda data: None)  # type: ignore[arg-type, return-value]
+
+    reopened = Workspace.open(ws.root, migrations=registry)
+
+    assert len(reopened.collections) == 0
+    assert [p.kind for p in reopened.collections.problems] == ["invalid"]

@@ -159,9 +159,12 @@ class Workspace:
         info = WorkspaceInfo(id=new_id(), name=name.strip(), created_at=utc_now_iso())
         for folder in (_COLLECTIONS_DIR, _ENVIRONMENTS_DIR):
             _make_dir(root / folder)
-        atomic_write_bytes(root / _GLOBALS_FILE, to_json(Globals()).encode("utf-8"), backup=False)
-        workspace_file = root / WORKSPACE_FILE
-        atomic_write_bytes(workspace_file, to_json(info).encode("utf-8"), backup=False)
+        # Never touch what is already there (a workspace whose metadata file got lost keeps
+        # its collections, environments and globals).
+        globals_file = root / _GLOBALS_FILE
+        if not globals_file.exists():
+            atomic_write_bytes(globals_file, to_json(Globals()).encode("utf-8"), backup=False)
+        atomic_write_bytes(root / WORKSPACE_FILE, to_json(info).encode("utf-8"), backup=False)
         workspace = cls.open(root, migrations=migrations)
         workspace.ensure_local_dir()
         return workspace

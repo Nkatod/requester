@@ -207,7 +207,43 @@ def test_broken_globals_file_is_a_problem_but_workspace_opens(ws: Workspace) -> 
     assert reopened.problems == [reopened.globals.problem]
     with pytest.raises(StorageError):
         reopened.globals.get()
-    # saving a fresh value is allowed and replaces the broken file (the old one goes to .bak)
-    reopened.globals.save(Globals())
+    # a plain save must not silently replace a damaged file
+    with pytest.raises(StorageError):
+        reopened.globals.save(Globals())
+    assert (ws.root / "globals.json").read_text(encoding="utf-8") == "{oops"
+    # an explicit overwrite is allowed; the damaged copy is kept as .corrupt
+    reopened.globals.save(Globals(), overwrite=True)
     assert reopened.globals.problem is None
-    assert (ws.root / "globals.json.bak").read_text(encoding="utf-8") == "{oops"
+    assert (ws.root / "globals.json.corrupt").read_text(encoding="utf-8") == "{oops"
+
+
+def test_globals_save_over_damaged_file_keeps_last_good_backup(ws: Workspace) -> None:
+    good = Globals(variables=[Variable(key="a", value="1")])
+    ws.globals.save(good)
+    ws.globals.save(Globals(variables=[Variable(key="a", value="2")]))  # .bak = good
+    (ws.root / "globals.json").write_text("corrupt", encoding="utf-8")
+    reopened = Workspace.open(ws.root)
+
+    reopened.globals.save(Globals(), overwrite=True)
+
+    assert (ws.root / "globals.json.bak").read_text(encoding="utf-8") == to_json(good)
+
+
+def test_create_never_overwrites_existing_workspace_files(tmp_path: Path) -> None:
+    """A workspace whose metadata file got lost must keep all its data."""
+    source = Workspace.create(tmp_path / "ws", "Original")
+    collection = make_collection("Keep me")
+    environment = make_environment("keep-env")
+    source.collections.create(collection)
+    source.environments.create(environment)
+    source.globals.save(Globals(variables=[Variable(key="userId", value="7")]))
+    globals_text = (tmp_path / "ws" / "globals.json").read_text(encoding="utf-8")
+    (tmp_path / "ws" / WORKSPACE_FILE).unlink()  # e.g. a bad git checkout
+
+    again = Workspace.create(tmp_path / "ws", "Recreated")
+
+    assert (tmp_path / "ws" / "globals.json").read_text(encoding="utf-8") == globals_text
+    assert again.globals.get().variables[0].value == "7"
+    assert again.collections.get(collection.id) == collection
+    assert again.environments.get(environment.id) == environment
+    assert again.info.name == "Recreated"

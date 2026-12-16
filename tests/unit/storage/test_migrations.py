@@ -125,3 +125,10 @@ def test_declare_sets_current_version() -> None:
     registry = MigrationRegistry({})
     registry.declare("local-state", 1)
     assert registry.current_version("local-state") == 1
+
+
+def test_step_returning_a_non_dict_is_a_migration_error() -> None:
+    registry = MigrationRegistry({"collection": 1})
+    registry.register("collection", 0)(lambda data: [data])  # type: ignore[arg-type, return-value]
+    with pytest.raises(MigrationError):
+        registry.migrate("collection", {}, 0)

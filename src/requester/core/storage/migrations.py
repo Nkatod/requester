@@ -94,7 +94,13 @@ class MigrationRegistry:
                     user_message="This file is too old and cannot be upgraded.",
                 )
             try:
-                data = step(data)
+                result = step(data)
+                if not isinstance(result, dict):
+                    raise MigrationError(
+                        f"Migration {kind} {version} -> {version + 1} returned "
+                        f"{type(result).__name__}, not a dict"
+                    )
+                data = result
             except MigrationError:
                 raise
             except Exception as exc:

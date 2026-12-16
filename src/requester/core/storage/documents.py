@@ -41,6 +41,20 @@ def load_document[T: RequesterModel](
         StorageError: unreadable file, invalid JSON/data or a file of another kind.
         MigrationError: the file is older and cannot be upgraded.
     """
+    try:
+        return _load(path, kind, model_type, registry)
+    except RecursionError, MemoryError:
+        # Absurdly nested or huge content: one bad file must not break opening the workspace.
+        raise StorageError(
+            f"{path.name} is too deeply nested or too large",
+            path=path,
+            user_message="The file is too complex to be read.",
+        ) from None
+
+
+def _load[T: RequesterModel](
+    path: Path, kind: str, model_type: type[T], registry: MigrationRegistry
+) -> LoadedDocument[T]:
     raw = read_bytes(path)
     current = registry.current_version(kind)
     try:
