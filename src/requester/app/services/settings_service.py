@@ -60,11 +60,18 @@ class SettingsService(QObject):
             _log.warning("Settings: %s", result.warning)
         if result.created or result.warning:
             self._dirty = True
-            self.flush()  # make settings.json exist; with defaults after a broken file
+            if not self.flush():  # make settings.json exist; with defaults after a broken file
+                # save_failed is emitted before anyone can subscribe: keep it readable here
+                note = "The settings file could not be written; changes will not be saved."
+                self._load_warning = f"{self._load_warning} {note}" if self._load_warning else note
 
     @property
     def load_warning(self) -> str | None:
-        """User-facing text if the settings file was unusable at start-up, else ``None``."""
+        """User-facing start-up problem, else ``None``.
+
+        An unusable settings file (moved to ``.bak``, defaults used) and/or a failed first write
+        of ``settings.json``; ``save_failed`` is emitted before anyone can subscribe to it.
+        """
         return self._load_warning
 
     @property
