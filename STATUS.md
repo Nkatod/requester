@@ -65,12 +65,12 @@
 | T-016 | Cookie jar | core-http | P0 | M | T-004 | DONE | dev-12 | 2026-12-14 | 2026-12-16 | cookie jar RFC 6265, allowlist, ScriptCookies, лимиты; ревью APPROVE + доработка; ef6e6d3 |
 | T-017 | Хранилище воркспейса | core-data | P0 | L | T-004 | TODO | — | — | — | Разбита на T-017a, T-017b |
 | T-017a | ↳ Хранилище: воркспейс, репозитории, атомарная запись, миграции | core-data | P0 | M | T-004 | DONE | dev-10 | 2026-12-14 | 2026-12-16 | воркспейс, репозитории, атомарная запись, .bak/.corrupt, миграции; ревью CHANGES → исправлено; bfba2d0 |
-| T-017b | ↳ Хранилище: LocalStateRepo и current values | core-data | P0 | S | T-017a | TODO | — | — | — |  |
+| T-017b | ↳ Хранилище: LocalStateRepo и current values | core-data | P0 | S | T-017a | IN_PROGRESS | dev-17 | 2026-12-16 | — |  |
 | T-018 | История (SQLite) | core-data | P0 | S | T-004 | DONE | dev-13 | 2026-12-14 | 2026-12-16 | SQLite-история, маскирование секретов, ретеншн; fe75fee |
 | T-019 | Шина событий и модель консоли | core-data | P0 | S | T-004 | DONE | dev-11 | 2026-12-14 | 2026-12-14 | события, EventBus, ConsoleBuffer, redaction, 75 тестов; проверено менеджером (S), слито (Merge task/T-019) |
 | T-020 | Пайплайн выполнения и RequestService | app | P0 | M | T-012, T-013, T-014, T-015, T-016, T-019, T-023 | TODO | — | — | — |  |
 | T-021 | Импорт Postman (коллекции v2.0/v2.1, окружения, globals) | core-data | P0 | L | T-004 | TODO | — | — | — | Разбита на T-021a, T-021b |
-| T-021a | ↳ Импорт Postman: реестр, отчёт, окружения, globals | core-data | P0 | M | T-004 | IN_PROGRESS | dev-14 | 2026-12-14 | — | Прервана лимитом API, ждёт слота (черновик в worktree) |
+| T-021a | ↳ Импорт Postman: реестр, отчёт, окружения, globals | core-data | P0 | M | T-004 | IN_PROGRESS | dev-14 | 2026-12-14 | — | Код сдан (a8cc9f2), на ревью |
 | T-021b | ↳ Импорт Postman: коллекции v2.0/v2.1 | core-data | P0 | M | T-021a | TODO | — | — | — |  |
 | T-022 | Импорт cURL | core-data | P1 | M | T-004, T-010 | TODO | — | — | — |  |
 | T-023 | Сервисы приложения (данные + Qt-сигналы) | app | P0 | M | T-006, T-012, T-016, T-017, T-018, T-019 | TODO | — | — | — |  |
@@ -229,3 +229,5 @@
 | 2026-12-16 | manager | T-017a | DONE: слито bfba2d0 (ревью CHANGES → потеря globals при create и RecursionError исправлены) |
 | 2026-12-16 | manager | T-018 | DONE: слито fe75fee; починил флак-тест страницы 10 000 записей (c6e80c5) |
 | 2026-12-16 | manager | M0 | закрыт: 6/6 DONE; в v0.1 1592 теста зелёные, ruff/mypy чисты |
+| 2026-12-16 | dev-14 | T-021a | код сдан (a8cc9f2), отправлен на ревью |
+| 2026-12-16 | manager | T-017b | взял в работу (dev-17) |
