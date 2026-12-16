@@ -1,1 +1,1 @@
-"""Qt widgets of Requester. Data comes only through ``requester.app`` services."""
+"""Widgets layer: windows, dialogs and the visual theme. Data comes only via ``requester.app``."""

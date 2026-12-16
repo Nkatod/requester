@@ -1,0 +1,5 @@
+# Throw-away spike scripts: keep the project's rule set but relax style-only rules.
+extend = "../../pyproject.toml"
+
+[lint]
+ignore = ["E501", "RUF100", "F841", "B023", "SIM105", "ASYNC109", "RUF012", "B018", "RUF001", "RUF003", "PTH"]

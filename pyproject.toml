@@ -6,8 +6,9 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "Apache-2.0"
 dependencies = [
-  "pyside6>=6.10",
-  "niquests",
+  "pyside6-essentials>=6.10",
+  "httpx2[http2,brotli]",
+  "truststore",
   "pydantic>=2.12",
   "platformdirs",
   "pygments",
@@ -37,6 +38,15 @@ dev = [
   "brotli>=1.2.1",
   "jsonschema>=4.26.0",
   "cryptography>=51.0.1",
+]
+# Throw-away deps for spikes/http_engine (T-002); `uv run --group spike ...`.
+spike = [
+  "niquests",
+  "trustme",
+  "cryptography",
+  "hypercorn",
+  "brotli",
+  "zstandard",
 ]
 
 [build-system]
