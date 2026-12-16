@@ -6,7 +6,13 @@ from datetime import UTC, datetime
 import pytest
 from tests.support.fakes import FakeClock
 
-from requester.core.cookies import CookieJar, CookieKey, cookie_key
+from requester.core.cookies import (
+    MAX_COOKIES_PER_DOMAIN,
+    MAX_COOKIES_TOTAL,
+    CookieJar,
+    CookieKey,
+    cookie_key,
+)
 from requester.core.errors import ValidationError
 from requester.core.models import CookieData
 
@@ -347,3 +353,70 @@ def test_concurrent_use_is_safe(jar: CookieJar) -> None:
     for t in threads:
         t.join()
     assert len(jar) == 40
+
+
+# ------------------------------------------------------------------ limits
+
+
+def test_per_domain_limit_evicts_oldest(jar: CookieJar, clock: FakeClock) -> None:
+    for i in range(MAX_COOKIES_PER_DOMAIN + 5):
+        set_cookie(jar, "http://h.test/", f"c{i}=1")
+        clock.advance(1)
+    set_cookie(jar, "http://other.test/", "keep=1")
+    names = [c.name for c in jar.cookies("h.test")]
+    assert len(names) == MAX_COOKIES_PER_DOMAIN
+    assert names[0] == "c5"  # c0..c4 (the oldest) are gone
+    assert names[-1] == f"c{MAX_COOKIES_PER_DOMAIN + 4}"
+    assert len(jar.cookies("other.test")) == 1
+    jar.clear_domain("h.test")
+    set_cookie(jar, "http://h.test/", "again=1")  # counters stay consistent after deletions
+    assert len(jar.cookies("h.test")) == 1
+
+
+def test_per_domain_limit_replacing_does_not_evict(jar: CookieJar) -> None:
+    for i in range(MAX_COOKIES_PER_DOMAIN):
+        set_cookie(jar, "http://h.test/", f"c{i}=1")
+    set_cookie(jar, "http://h.test/", "c0=2", "c1=2")
+    assert len(jar.cookies("h.test")) == MAX_COOKIES_PER_DOMAIN
+
+
+def test_expired_cookies_are_evicted_before_live_ones(jar: CookieJar, clock: FakeClock) -> None:
+    set_cookie(jar, "http://h.test/", "live=1")
+    for i in range(MAX_COOKIES_PER_DOMAIN - 1):
+        set_cookie(jar, "http://h.test/", f"short{i}=1; Max-Age=10")
+    clock.advance(60)
+    set_cookie(jar, "http://h.test/", "new=1")
+    assert [c.name for c in jar.cookies("h.test")] == ["live", "new"]
+
+
+def test_total_limit_evicts_oldest(jar: CookieJar, clock: FakeClock) -> None:
+    for i in range(MAX_COOKIES_TOTAL + 10):
+        set_cookie(jar, f"http://d{i}.test/", "a=1")
+        clock.advance(1)
+    assert len(jar) == MAX_COOKIES_TOTAL
+    assert jar.cookies("d0.test") == []
+    assert jar.cookies("d9.test") == []
+    assert len(jar.cookies("d10.test")) == 1
+    assert len(jar.cookies(f"d{MAX_COOKIES_TOTAL + 9}.test")) == 1
+
+
+def test_manager_upsert_respects_limit_and_keeps_the_new_cookie(jar: CookieJar) -> None:
+    for i in range(MAX_COOKIES_PER_DOMAIN + 1):
+        jar.upsert(CookieData(name=f"c{i}", value="1", domain="h.test"))  # same created_at
+    names = [c.name for c in jar.cookies("h.test")]
+    assert len(names) == MAX_COOKIES_PER_DOMAIN
+    assert f"c{MAX_COOKIES_PER_DOMAIN}" in names
+
+
+def test_constructor_normalises_and_skips_unusable_entries(clock: FakeClock) -> None:
+    jar = CookieJar(
+        [
+            CookieData(name="a", value="1", domain=".Example.COM", path="x"),
+            CookieData(name="", value="1", domain="example.com"),
+            CookieData(name="b", value="1", domain=""),
+        ],
+        clock=clock.now,
+    )
+    assert [(c.name, c.domain, c.path) for c in jar.cookies()] == [("a", "example.com", "/")]
+    assert jar.cookie_header_for("http://example.com/") == "a=1"
+    assert not jar.dirty

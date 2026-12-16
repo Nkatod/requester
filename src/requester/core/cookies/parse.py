@@ -11,13 +11,7 @@ from datetime import UTC, datetime, timedelta
 from ..errors import ValidationError
 from ..models import CookieData, SameSite
 from ._dates import format_cookie_date, parse_cookie_date
-from ._match import (
-    default_path,
-    domain_match,
-    is_ip,
-    is_public_suffix,
-    normalize_domain,
-)
+from ._match import default_path, normalize_domain, resolve_domain_attr
 
 __all__ = [
     "merge_cookie_headers",
@@ -114,20 +108,10 @@ def _max_age_to_date(text: str, now: datetime, previous: datetime | None) -> dat
 
 
 def _resolve_domain(attr: str, host: str) -> tuple[str, bool]:
-    domain = normalize_domain(attr)
-    if not domain:
-        return host, True
-    if is_public_suffix(domain):
-        if domain == host:
-            return host, True
-        raise _Rejected("The Domain attribute is a public suffix.")
-    if is_ip(host):
-        if domain == host:
-            return host, True
-        raise _Rejected("The Domain attribute does not match the host.")
-    if not domain_match(host, domain):
-        raise _Rejected("The Domain attribute does not match the host.")
-    return domain, False
+    try:
+        return resolve_domain_attr(attr, host)
+    except ValidationError as exc:
+        raise _Rejected(exc.user_message) from None
 
 
 def parse_set_cookie(

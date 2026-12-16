@@ -2,7 +2,8 @@
 
 import json
 import logging
-from datetime import UTC, datetime
+import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -286,3 +287,131 @@ def test_script_set_rejects_foreign_domain(script: tuple[ScriptCookies, CookieJa
     cookies, _ = script
     with pytest.raises(ValidationError):
         cookies.set("http://api.ok.test/", "a", "1", domain="other.test")
+
+
+def test_load_normalises_hand_edited_entries(tmp_path: Path, clock: FakeClock) -> None:
+    path = tmp_path / "cookies.json"
+    entries = [
+        {"name": "a", "value": "1", "domain": "Example.COM", "path": "api"},
+        {"name": "b", "value": "2", "domain": ".Shop.Test", "host_only": False},
+        {"name": "", "value": "3", "domain": "example.com"},
+    ]
+    path.write_text(json.dumps({"schema": COOKIES_SCHEMA, "cookies": entries}), encoding="utf-8")
+    jar = CookieJar.load(path, clock=clock.now)
+    assert [(c.name, c.domain, c.path) for c in jar.cookies()] == [
+        ("a", "example.com", "/"),
+        ("b", "shop.test", "/"),
+    ]
+    assert jar.cookie_header_for("http://example.com/x") == "a=1"
+    assert jar.cookie_header_for("http://www.shop.test/") == "b=2"
+
+
+def test_concurrent_saves_never_fail_and_last_snapshot_wins(
+    tmp_path: Path, clock: FakeClock
+) -> None:
+    path = tmp_path / "cookies.json"
+    jar = CookieJar(clock=clock.now, path=path)
+    errors: list[BaseException] = []
+    stop = threading.Event()
+
+    def writer() -> None:
+        i = 0
+        while not stop.is_set():
+            jar.store_from_response("http://h.test/", [("Set-Cookie", f"c{i % 50}={i}")])
+            i += 1
+            stop.wait(0.0005)  # do not starve the savers
+
+    def saver() -> None:
+        try:
+            for _ in range(50):
+                jar.save()
+        except BaseException as exc:
+            errors.append(exc)
+
+    writer_thread = threading.Thread(target=writer)
+    savers = [threading.Thread(target=saver) for _ in range(8)]
+    writer_thread.start()
+    for t in savers:
+        t.start()
+    for t in savers:
+        t.join()
+    stop.set()
+    writer_thread.join()
+    assert errors == []
+
+    jar.save()  # the final state, after the writer stopped
+    assert CookieJar.load(path, clock=clock.now).cookies() == jar.cookies()
+    assert [p.name for p in tmp_path.iterdir()] == ["cookies.json"]
+
+
+def test_script_set_rejects_public_suffix_domain(script: tuple[ScriptCookies, CookieJar]) -> None:
+    cookies, jar = script
+    for bad in ("com", "test", "co.uk"):
+        with pytest.raises(ValidationError):
+            cookies.set("http://api.ok.test/", "a", "1", domain=bad)
+    assert len(jar) == 0
+
+
+def test_script_set_domain_must_be_allowed_itself(clock: FakeClock) -> None:
+    jar = CookieJar(clock=clock.now)
+    cookies = ScriptCookies(jar, CookieAllowlist(["sub.example.com"]))
+    with pytest.raises(CookieAccessError):  # would reach sibling hosts
+        cookies.set("http://sub.example.com/", "a", "1", domain="example.com")
+    assert len(jar) == 0
+    cookies.set("http://sub.example.com/", "a", "1", domain="sub.example.com")  # inside the list
+    cookies.set("http://sub.example.com/", "b", "1")  # host-only is always fine
+    wide = ScriptCookies(jar, CookieAllowlist(["example.com"]))
+    wide.set("http://sub.example.com/", "c", "1", domain="example.com")
+    assert [c.name for c in jar.cookies()] == ["a", "b", "c"]
+
+
+def test_script_set_public_suffix_equal_to_host_is_host_only(clock: FakeClock) -> None:
+    jar = CookieJar(clock=clock.now)
+    cookies = ScriptCookies(jar, CookieAllowlist(["localhost"]))
+    stored = cookies.set("http://localhost:3000/", "a", "1", domain="localhost")
+    assert stored is not None
+    assert stored.host_only
+
+
+def test_script_set_max_age_uses_the_jar_clock(
+    script: tuple[ScriptCookies, CookieJar], clock: FakeClock
+) -> None:
+    cookies, jar = script
+    stored = cookies.set("http://ok.test/", "m", "1", max_age=60)
+    assert stored is not None
+    assert stored.expires == clock.now() + timedelta(seconds=60)
+    clock.advance(61)
+    assert jar.cookie_header_for("http://ok.test/") is None
+
+
+def test_replace_is_retried_on_transient_permission_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "cookies.json"
+    real_replace = Path.replace
+    calls = {"n": 0}
+
+    def flaky(self: Path, target: Path) -> Path:
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            raise PermissionError("busy")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", flaky)
+    monkeypatch.setattr("requester.core.cookies.store.time.sleep", lambda _s: None)
+    save_cookies(path, [CookieData(name="a", value="1", domain="h.test")])
+    assert calls["n"] == 4
+    assert [c.name for c in load_cookies(path)] == ["a"]
+
+
+def test_permanent_permission_error_becomes_storage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def denied(self: Path, target: Path) -> Path:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "replace", denied)
+    monkeypatch.setattr("requester.core.cookies.store.time.sleep", lambda _s: None)
+    with pytest.raises(StorageError):
+        save_cookies(tmp_path / "cookies.json", [])
+    assert list(tmp_path.iterdir()) == []

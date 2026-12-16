@@ -15,6 +15,7 @@ __all__ = [
     "is_public_suffix",
     "normalize_domain",
     "path_match",
+    "resolve_domain_attr",
     "resolve_target",
 ]
 
@@ -140,3 +141,32 @@ def path_match(request_path: str, cookie_path: str) -> bool:
     if not path.startswith(cookie_path):
         return False
     return cookie_path.endswith("/") or path[len(cookie_path)] == "/"
+
+
+def resolve_domain_attr(attr: str, host: str) -> tuple[str, bool]:
+    """Apply a ``Domain`` attribute for a cookie set by ``host``: ``(domain, host_only)``.
+
+    An empty attribute, or a public suffix equal to the host, gives a host-only cookie.
+
+    Raises:
+        ValidationError: the attribute is a public suffix, or does not cover the host (the
+            message never contains cookie data).
+    """
+    domain = normalize_domain(attr)
+    if not domain:
+        return host, True
+    if is_public_suffix(domain):
+        if domain == host:
+            return host, True
+        raise ValidationError(
+            "Domain is a public suffix", user_message="The Domain attribute is a public suffix."
+        )
+    if is_ip(host):
+        if domain == host:
+            return host, True
+    elif domain_match(host, domain):
+        return domain, False
+    raise ValidationError(
+        "Domain does not match the host",
+        user_message="The Domain attribute does not match the host.",
+    )

@@ -1,7 +1,7 @@
 """The cookie jar: RFC 6265 storage, request matching and persistence."""
 
-import logging
 import threading
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,9 +13,10 @@ from ._match import Target, domain_match, normalize_domain, path_match, resolve_
 from .parse import merge_cookie_headers, parse_cookie_string, parse_set_cookie
 from .store import load_cookies, save_cookies
 
-__all__ = ["CookieJar", "CookieKey", "cookie_key"]
+__all__ = ["MAX_COOKIES_PER_DOMAIN", "MAX_COOKIES_TOTAL", "CookieJar", "CookieKey", "cookie_key"]
 
-_log = logging.getLogger(__name__)
+MAX_COOKIES_PER_DOMAIN = 180
+MAX_COOKIES_TOTAL = 3000
 _MIN_DATE = datetime.min.replace(tzinfo=UTC)
 
 type Clock = Callable[[], datetime]
@@ -64,12 +65,18 @@ class CookieJar:
     ) -> None:
         self._clock = clock
         self._lock = threading.RLock()
+        self._save_lock = threading.Lock()  # one writer at a time; the last snapshot wins
+        self._domain_counts: Counter[str] = Counter()
         self._items: dict[CookieKey, CookieData] = {}
         self._dirty = False
         self.path = path
         now = clock()
         for cookie in cookies:
-            self._insert(cookie, now, keep_created=False)
+            try:
+                fixed = _normalized(cookie)  # hand-edited files: case, dots, relative paths
+            except ValidationError:
+                continue
+            self._insert(fixed, now, keep_created=False)
         self._dirty = False
 
     # ------------------------------------------------------------------ persistence
@@ -94,17 +101,22 @@ class CookieJar:
         target = path or self.path
         if target is None:
             raise ValidationError("The jar has no file path", user_message="No cookie file is set.")
-        with self._lock:
-            self._purge(self._clock())
-            snapshot = [c.model_copy() for c in self._items.values()]
-            self._dirty = False
-        try:
-            save_cookies(target, snapshot)
-        except Exception:
+        with self._save_lock:  # snapshot and write are one step: a stale snapshot never wins
             with self._lock:
-                self._dirty = True
-            raise
+                self._purge(self._clock())
+                snapshot = [c.model_copy() for c in self._items.values()]
+                self._dirty = False
+            try:
+                save_cookies(target, snapshot)
+            except Exception:
+                with self._lock:
+                    self._dirty = True
+                raise
         self.path = target
+
+    def now(self) -> datetime:
+        """Current time of the jar's clock (aware UTC); use it for expiry arithmetic."""
+        return self._clock()
 
     @property
     def dirty(self) -> bool:
@@ -225,7 +237,7 @@ class CookieJar:
         fixed = _normalized(cookie)
         now = self._clock()
         with self._lock:
-            previous = self._items.pop(old, None)
+            previous = self._pop(old)
             if previous is not None:
                 fixed = fixed.model_copy(update={"created_at": previous.created_at})
                 self._dirty = True
@@ -245,7 +257,7 @@ class CookieJar:
         """Delete one cookie; returns whether it existed."""
         key = CookieKey(name, normalize_domain(domain), path)
         with self._lock:
-            removed = self._items.pop(key, None) is not None
+            removed = self._pop(key) is not None
             self._dirty = self._dirty or removed
             return removed
 
@@ -286,7 +298,7 @@ class CookieJar:
         existing = self._items.get(key)
         if _expired(cookie, now):
             if existing is not None:
-                del self._items[key]
+                self._pop(key)
                 self._dirty = True
             return
         stored = cookie.model_copy()
@@ -295,12 +307,39 @@ class CookieJar:
         elif stored.created_at is None:
             stored.created_at = now
         self._items[key] = stored  # an existing key keeps its position in the dict
+        if existing is None:
+            self._domain_counts[stored.domain] += 1
+            self._enforce_limits(key, now)
         self._dirty = True
+
+    def _pop(self, key: CookieKey) -> CookieData | None:
+        cookie = self._items.pop(key, None)
+        if cookie is not None:
+            self._domain_counts[cookie.domain] -= 1
+            if self._domain_counts[cookie.domain] <= 0:
+                del self._domain_counts[cookie.domain]
+        return cookie
+
+    def _enforce_limits(self, fresh: CookieKey, now: datetime) -> None:
+        """Evict the oldest cookies (never ``fresh``) when a domain or the jar is over its cap."""
+        over = self._domain_counts[fresh.domain] > MAX_COOKIES_PER_DOMAIN
+        if over or len(self._items) > MAX_COOKIES_TOTAL:
+            self._purge(now)  # expired cookies go first
+        if self._domain_counts[fresh.domain] > MAX_COOKIES_PER_DOMAIN:
+            self._evict_oldest(lambda k: k.domain == fresh.domain, fresh)
+        if len(self._items) > MAX_COOKIES_TOTAL:
+            self._evict_oldest(lambda _k: True, fresh)
+
+    def _evict_oldest(self, scope: Callable[[CookieKey], bool], fresh: CookieKey) -> None:
+        candidates = [(k, c) for k, c in self._items.items() if k != fresh and scope(k)]
+        if candidates:
+            oldest = min(candidates, key=lambda item: item[1].created_at or _MIN_DATE)[0]
+            self._pop(oldest)
 
     def _delete_where(self, predicate: Callable[[CookieData], bool]) -> int:
         doomed = [k for k, c in self._items.items() if predicate(c)]
         for key in doomed:
-            del self._items[key]
+            self._pop(key)
         self._dirty = self._dirty or bool(doomed)
         return len(doomed)
 

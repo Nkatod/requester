@@ -2,12 +2,12 @@
 
 import threading
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from ..errors import RequesterError, ValidationError
 from ..models import CookieData, SameSite
 from ._dates import parse_cookie_date
-from ._match import domain_match, normalize_domain, resolve_target
+from ._match import domain_match, normalize_domain, resolve_domain_attr, resolve_target
 from .jar import CookieJar
 
 __all__ = ["CookieAccessError", "CookieAllowlist", "ScriptCookies"]
@@ -150,18 +150,12 @@ class ScriptCookies:
         """
         self._allowlist.require(url)
         host = resolve_target(url).host
-        cookie_domain, host_only = host, True
-        if domain:
-            wanted = normalize_domain(domain)
-            if not domain_match(host, wanted):
-                raise ValidationError(
-                    "Domain does not match the URL",
-                    user_message="The cookie domain does not match the URL.",
-                )
-            cookie_domain, host_only = wanted, False
+        cookie_domain, host_only = resolve_domain_attr(domain or "", host)
+        if not host_only:
+            self._allowlist.require(cookie_domain)  # a wider domain must be allowed itself
         when: datetime | None
         if max_age is not None:
-            when = datetime.now(UTC) + timedelta(seconds=max_age)
+            when = self._jar.now() + timedelta(seconds=max_age)
         elif isinstance(expires, str):
             when = parse_cookie_date(expires)
             if when is None:

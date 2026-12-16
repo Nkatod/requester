@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -18,6 +19,11 @@ COOKIES_SCHEMA = "requester.cookies/1"
 _SCHEMA_PREFIX = "requester.cookies/"
 
 _log = logging.getLogger(__name__)
+
+# On Windows ``replace`` can fail with "access denied" for a few milliseconds after the previous
+# replace of the same file (antivirus, search indexer): retry briefly before giving up.
+_REPLACE_ATTEMPTS = 8
+_REPLACE_DELAY = 0.01
 
 
 def load_cookies(path: Path) -> list[CookieData]:
@@ -105,7 +111,7 @@ def save_cookies(path: Path, cookies: Iterable[CookieData]) -> None:
             tmp.write(text)
             tmp.flush()
             os.fsync(tmp.fileno())
-        Path(tmp_name).replace(path)
+        _replace(Path(tmp_name), path)
         tmp_name = None
     except OSError as exc:
         raise StorageError(
@@ -117,3 +123,15 @@ def save_cookies(path: Path, cookies: Iterable[CookieData]) -> None:
     finally:
         if tmp_name is not None:
             Path(tmp_name).unlink(missing_ok=True)
+
+
+def _replace(source: Path, target: Path) -> None:
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            source.replace(target)
+        except PermissionError:
+            if attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(_REPLACE_DELAY * (attempt + 1))
+        else:
+            return
