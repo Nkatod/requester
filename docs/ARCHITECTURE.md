@@ -171,9 +171,12 @@ Ctrl+Enter
 
 Мост:
 - `ExecutorBridge.run(coro_factory) -> Job`; `Job(QObject)` с сигналами `started`, `progress(object)`, `finished(object)`, `failed(object)`, `cancelled()` и методом `cancel()`.
+- `coro_factory(report)` вызывается уже в потоке цикла (отменённая до старта задача не создаёт корутину); `report(value)` — потокобезопасный callback прогресса (можно звать и из функций `run_blocking`), значение приходит в главный поток сигналом `progress` и, если задан, в `on_progress(value)` (ошибка в `on_progress` логируется и не ломает `Job`). Фабрика без аргументов тоже допустима. `ExecutorBridge.run_blocking(fn, *args)` — то же для блокирующей функции в пуле потоков.
+- Ровно один из сигналов `finished` / `failed` / `cancelled` на `Job`, после него ничего. `asyncio.CancelledError` и любые его подклассы (в том числе исключения, наследующие и `TransportError`) всегда дают `cancelled`, а не `failed`; остальные `Exception` — `failed` с самим исключением. `cancelled` приходит после того, как корутина реально завершилась (в т. ч. выполнила `finally`).
 - Корутина передаётся в цикл через `asyncio.run_coroutine_threadsafe`; результат возвращается сигналом, который Qt доставляет в главный поток (queued connection, т. к. `Job` живёт в главном потоке).
 - Результаты, уходящие в UI, — неизменяемые или скопированные объекты.
 - Завершение приложения: отменить все `Job`, закрыть HTTP-сессии, остановить ScriptHost, дождаться потока цикла (таймаут 3 с).
+- `ExecutorBridge.shutdown(timeout=3.0)` отменяет все `Job`, останавливает `AsyncLoopThread` (отмена задач, ожидание ≤ таймаута) и отклоняет новую работу с `ExecutorStoppedError`; повторный запуск остановленного цикла не поддерживается. `ExecutorBridge.run` вызывается только из главного потока.
 
 ## 6. Состояние UI
 
