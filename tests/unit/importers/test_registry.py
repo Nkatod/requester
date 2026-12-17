@@ -97,13 +97,16 @@ def test_report_is_filled_with_importer_and_source() -> None:
 
 
 def test_late_registration_needs_no_registry_changes(load_fixture: Callable[[str], Any]) -> None:
-    """What T-021b will do: add an importer to the list the default registry is built from."""
+    """A new format is added by registering its importer (as T-021b did for collections)."""
     registry = ImporterRegistry(default_registry().importers)
-    registry.register(FakeImporter("postman.collection", 0.9))
+    late = FakeImporter("late.format", 1.0)
+    registry.register(late)
     env = load_fixture("dev.postman_environment.json")
-    assert registry.import_data(env).environments  # environment (1.0) still beats the fake
+    assert registry.import_data(env).environments  # ties go to the earlier importer
     collection = load_fixture("basic.postman_collection.json")
-    assert registry.import_data(collection).collections[0].name == "postman.collection"
+    assert registry.import_data(collection).collections[0].name == "Petstore API"
+    assert late.calls == []
+    assert registry.import_data({}, importer_id="late.format").collections[0].name == "late.format"
 
 
 def test_importer_crash_becomes_import_error(caplog: pytest.LogCaptureFixture) -> None:

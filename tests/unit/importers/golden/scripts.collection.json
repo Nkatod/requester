@@ -1,0 +1,124 @@
+{
+  "schema": "requester.collection/1",
+  "id": "1b2c3d4e-5f60-4718-9a0b-c1d2e3f4a504",
+  "name": "Scripts",
+  "scripts": [
+    {
+      "event": "prerequest",
+      "language": "javascript",
+      "code": "console.log('collection pre-request');\npm.variables.set('startedAt', Date.now());",
+      "enabled": false
+    },
+    {
+      "event": "postresponse",
+      "language": "javascript",
+      "code": "pm.test('status is not 5xx', function () {\n    pm.expect(pm.response.code).to.be.below(500);\n});",
+      "enabled": false
+    }
+  ],
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    }
+  ],
+  "items": [
+    {
+      "kind": "folder",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Folder with scripts",
+      "scripts": [
+        {
+          "event": "prerequest",
+          "language": "javascript",
+          "code": "console.log('folder pre-request');",
+          "enabled": false
+        },
+        {
+          "event": "postresponse",
+          "language": "javascript",
+          "code": "pm.test('has body', () => pm.response.to.have.body());",
+          "enabled": false
+        }
+      ],
+      "items": [
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Signed request",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "headers": [
+            {
+              "key": "X-Signature",
+              "value": "{{signature}}"
+            }
+          ],
+          "scripts": [
+            {
+              "event": "prerequest",
+              "language": "javascript",
+              "code": "const sig = CryptoJS.HmacSHA256(pm.request.url.toString(), pm.environment.get('secret'));\npm.variables.set('signature', sig.toString());",
+              "enabled": false
+            },
+            {
+              "event": "postresponse",
+              "language": "javascript",
+              "code": "const json = pm.response.json();\npm.test('echo has the signature header', function () {\n    pm.expect(json.headers.map(h => h[0])).to.include('X-Signature');\n});\npm.environment.set('lastPath', json.path);",
+              "enabled": false
+            }
+          ]
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Disabled script",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "scripts": [
+            {
+              "event": "prerequest",
+              "language": "javascript",
+              "code": "throw new Error('should not run');",
+              "enabled": false
+            }
+          ],
+          "extras": {
+            "event": [
+              {
+                "listen": "prerequest",
+                "script": {
+                  "type": "text/javascript"
+                },
+                "disabled": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Test only",
+      "url": {
+        "raw": "{{baseUrl}}/status/201"
+      },
+      "scripts": [
+        {
+          "event": "postresponse",
+          "language": "javascript",
+          "code": "pm.test('created', () => pm.response.to.have.status(201));\npm.test('fast', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
+          "enabled": false
+        }
+      ]
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  }
+}

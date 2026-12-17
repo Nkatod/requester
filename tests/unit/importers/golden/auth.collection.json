@@ -1,0 +1,268 @@
+{
+  "schema": "requester.collection/1",
+  "id": "9a7b6c5d-1e2f-4a3b-8c4d-5e6f7a8b9c03",
+  "name": "Auth modes",
+  "auth": {
+    "type": "bearer",
+    "configs": {
+      "bearer": {
+        "token": "{{token}}"
+      }
+    }
+  },
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "token",
+      "value": "collection-token"
+    },
+    {
+      "key": "apiKey",
+      "value": "k-123"
+    }
+  ],
+  "items": [
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Inherits from collection",
+      "url": {
+        "raw": "{{baseUrl}}/bearer"
+      }
+    },
+    {
+      "kind": "folder",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Basic folder",
+      "auth": {
+        "type": "basic",
+        "configs": {
+          "basic": {
+            "username": "alice",
+            "password": "s3cret"
+          }
+        }
+      },
+      "items": [
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Inherits from folder",
+          "url": {
+            "raw": "{{baseUrl}}/basic-auth/alice/s3cret"
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Overrides: no auth",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "noauth"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "folder",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Per-request types",
+      "items": [
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "API key in header",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "apikey",
+            "configs": {
+              "apikey": {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}",
+                "in": "header"
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "API key in query",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "apikey",
+            "configs": {
+              "apikey": {
+                "key": "api_key",
+                "value": "{{apiKey}}",
+                "in": "query"
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Bearer",
+          "url": {
+            "raw": "{{baseUrl}}/bearer"
+          },
+          "auth": {
+            "type": "bearer",
+            "configs": {
+              "bearer": {
+                "token": "abc.def.ghi"
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000009",
+          "name": "Basic",
+          "url": {
+            "raw": "{{baseUrl}}/basic-auth/bob/pa55"
+          },
+          "auth": {
+            "type": "basic",
+            "configs": {
+              "basic": {
+                "username": "bob",
+                "password": "pa55"
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "name": "Digest",
+          "url": {
+            "raw": "{{baseUrl}}/digest-auth/auth/bob/pa55/MD5"
+          },
+          "auth": {
+            "type": "digest",
+            "configs": {
+              "digest": {
+                "username": "bob",
+                "password": "pa55",
+                "realm": "requester",
+                "algorithm": "MD5",
+                "qop": "auth",
+                "nonce": "",
+                "nonce_count": "",
+                "client_nonce": "",
+                "opaque": "",
+                "disable_retry": false
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-00000000000b",
+          "name": "OAuth 2.0",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "oauth2",
+            "configs": {
+              "oauth2": {
+                "grant_type": "client_credentials",
+                "access_token_url": "{{baseUrl}}/oauth2/token",
+                "client_id": "my-client",
+                "client_secret": "{{clientSecret}}",
+                "scope": "read",
+                "token_name": "My token",
+                "add_token_to": "header",
+                "client_authentication": "header"
+              }
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-00000000000c",
+          "name": "AWS Signature",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "unsupported",
+            "raw_postman": {
+              "type": "awsv4",
+              "awsv4": [
+                {
+                  "key": "accessKey",
+                  "value": "AKIDEXAMPLE",
+                  "type": "string"
+                },
+                {
+                  "key": "secretKey",
+                  "value": "{{awsSecret}}",
+                  "type": "string"
+                },
+                {
+                  "key": "region",
+                  "value": "us-east-1",
+                  "type": "string"
+                },
+                {
+                  "key": "service",
+                  "value": "execute-api",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-00000000000d",
+          "name": "Hawk (unsupported)",
+          "url": {
+            "raw": "{{baseUrl}}/echo"
+          },
+          "auth": {
+            "type": "unsupported",
+            "raw_postman": {
+              "type": "hawk",
+              "hawk": [
+                {
+                  "key": "authId",
+                  "value": "dh37fgj492je",
+                  "type": "string"
+                },
+                {
+                  "key": "authKey",
+                  "value": "werxhqb98rpaxn39848xrunpaw3489ruxnpa98w4rxn",
+                  "type": "string"
+                },
+                {
+                  "key": "algorithm",
+                  "value": "sha256",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  }
+}

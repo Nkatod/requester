@@ -255,7 +255,7 @@ def parse_json_bytes(raw: bytes, *, source_name: str = "") -> JsonValue:
         data: JsonValue = json.loads(text, parse_constant=_reject_constant)
     except json.JSONDecodeError as exc:
         raise ImportError_(
-            f"invalid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}",
+            f"invalid JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})",
             user_message=(
                 f"{what} is not valid JSON (line {exc.lineno}, column {exc.colno}: {exc.msg})."
             ),

@@ -189,7 +189,11 @@ def test_non_string_values_are_converted() -> None:
     result = ENV.import_(_env_doc(values=values))
     by_key = {v.key: v.value for v in result.environments[0].variables}
     assert by_key == {"n": "5", "b": "true", "o": '{"a":[1,"é"]}', "z": ""}
-    assert [i.location for i in result.report.warnings] == ["key 'n'", "key 'b'", "key 'o'"]
+    assert [i.location for i in result.report.warnings] == [
+        "values[0]: key 'n'",
+        "values[1]: key 'b'",
+        "values[2]: key 'o'",
+    ]
 
 
 def test_unknown_type_duplicate_and_description() -> None:
@@ -296,3 +300,44 @@ def test_import_from_file_end_to_end(tmp_path: Path, load_fixture: Callable[[str
     assert result.environments[0].name == "Dev"
     assert result.report.source_name == path.name
     assert result.report.importer_id == "postman.environment"
+
+
+# ----------------------------------------------------------------------- T-021a review follow-ups
+
+
+def test_text_type_is_an_ordinary_variable() -> None:
+    result = ENV.import_(_env_doc(values=[{"key": "a", "value": "1", "type": "text"}]))
+    assert result.report.warning_count == 0
+
+
+def test_scope_marker_without_values_is_detected() -> None:
+    env = {"name": "E", "_postman_variable_scope": "environment"}
+    glob = {"_postman_variable_scope": "globals", "values": "oops"}
+    assert ENV.detect(env) == 1.0 and GLOBALS.detect(env) == 0.0
+    assert GLOBALS.detect(glob) == 1.0 and ENV.detect(glob) == 0.0
+    assert ENV.import_(env).environments[0].variables == []
+    with pytest.raises(ImportError_):
+        GLOBALS.import_(glob)
+    assert [d.importer.id for d in default_registry().detect(env)] == ["postman.environment"]
+
+
+def test_duplicate_and_unknown_type_locations_use_the_index() -> None:
+    values = [{"key": "a"}, {"key": "a", "type": "weird"}]
+    locations = [i.location for i in ENV.import_(_env_doc(values=values)).report.warnings]
+    assert locations == ["values[1]: key 'a'", "values[1]: key 'a'"]
+
+
+def test_lone_surrogates_are_replaced() -> None:
+    doc = _env_doc(
+        name="n\ud800",
+        values=[{"key": "k\udc00", "value": "v\ud800"}],
+        extra="\ud800",
+    )
+    for importer in (ENV, GLOBALS):
+        result = importer.import_(doc)
+        variables = (result.environments[0] if result.environments else result.globals).variables  # type: ignore[union-attr]
+        assert (variables[0].key, variables[0].value) == ("k�", "v�")
+        assert {i.code for i in result.report.warnings} == {"value_converted"}
+    env = ENV.import_(doc).environments[0]
+    assert env.name == "n�" and env.extras["extra"] == "�"
+    assert from_json(to_json(env), Environment) == env  # serializable

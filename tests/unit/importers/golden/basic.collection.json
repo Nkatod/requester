@@ -1,0 +1,196 @@
+{
+  "schema": "requester.collection/1",
+  "id": "5f6c1e0a-3d2b-4e8a-9c41-7b0a2d9e1f01",
+  "name": "Petstore API",
+  "description": "Demo collection: three folder levels, every HTTP method, variables.",
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "apiVersion",
+      "value": "v1",
+      "description": "API version"
+    },
+    {
+      "key": "unusedVar",
+      "value": "x",
+      "enabled": false
+    }
+  ],
+  "items": [
+    {
+      "kind": "folder",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Pets",
+      "description": "Everything about **pets**.",
+      "items": [
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "List pets",
+          "description": "Returns a page of pets.",
+          "url": {
+            "raw": "{{baseUrl}}/echo?limit=10&offset=0",
+            "query": [
+              {
+                "key": "limit",
+                "value": "10",
+                "description": "Page size"
+              },
+              {
+                "key": "offset",
+                "value": "0"
+              },
+              {
+                "key": "debug",
+                "value": "true",
+                "enabled": false
+              }
+            ]
+          },
+          "headers": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Get pet",
+          "url": {
+            "raw": "{{baseUrl}}/echo/pets/:petId",
+            "path_variables": [
+              {
+                "key": "petId",
+                "value": "42",
+                "description": "Pet id"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "folder",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Admin",
+          "items": [
+            {
+              "kind": "request",
+              "id": "00000000-0000-4000-8000-000000000005",
+              "name": "Create pet",
+              "method": "POST",
+              "url": {
+                "raw": "{{baseUrl}}/echo/pets"
+              },
+              "headers": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"name\": \"Rex\",\n  \"tag\": \"dog\"\n}"
+              }
+            },
+            {
+              "kind": "request",
+              "id": "00000000-0000-4000-8000-000000000006",
+              "name": "Replace pet",
+              "method": "PUT",
+              "url": {
+                "raw": "{{baseUrl}}/echo/pets/42"
+              },
+              "headers": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Trace",
+                  "value": "abc",
+                  "enabled": false
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\"name\": \"Rex II\"}"
+              }
+            },
+            {
+              "kind": "request",
+              "id": "00000000-0000-4000-8000-000000000007",
+              "name": "Update pet",
+              "method": "PATCH",
+              "url": {
+                "raw": "{{baseUrl}}/echo/pets/42"
+              },
+              "headers": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": {
+                "mode": "raw",
+                "raw": "{\"tag\": \"cat\"}"
+              }
+            },
+            {
+              "kind": "folder",
+              "id": "00000000-0000-4000-8000-000000000008",
+              "name": "Danger zone",
+              "description": "Destructive operations.",
+              "items": [
+                {
+                  "kind": "request",
+                  "id": "00000000-0000-4000-8000-000000000009",
+                  "name": "Delete pet",
+                  "method": "DELETE",
+                  "url": {
+                    "raw": "{{baseUrl}}/echo/pets/42"
+                  }
+                },
+                {
+                  "kind": "request",
+                  "id": "00000000-0000-4000-8000-00000000000a",
+                  "name": "Pet exists?",
+                  "method": "HEAD",
+                  "url": {
+                    "raw": "{{baseUrl}}/echo/pets/42"
+                  }
+                },
+                {
+                  "kind": "request",
+                  "id": "00000000-0000-4000-8000-00000000000b",
+                  "name": "Pet options",
+                  "method": "OPTIONS",
+                  "url": {
+                    "raw": "{{baseUrl}}/echo/pets"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "name": "Health",
+      "description": "Plain health check.",
+      "url": {
+        "raw": "{{baseUrl}}/status/200"
+      }
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  }
+}

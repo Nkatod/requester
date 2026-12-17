@@ -1,0 +1,29 @@
+{
+  "importer_id": "postman.collection",
+  "source_name": "bodies.json",
+  "counts": {
+    "collections": 1,
+    "folders": 0,
+    "requests": 11,
+    "examples": 0,
+    "environments": 0,
+    "globals": 0,
+    "variables": 2,
+    "secret_variables": 0
+  },
+  "warnings": [
+    {
+      "code": "missing_file",
+      "message": "A form-data file field has no file; choose the file again",
+      "location": "Form-data with files: field 'empty_file'"
+    },
+    {
+      "code": "graphql_body",
+      "message": "A GraphQL body was converted to a raw JSON body",
+      "location": "GraphQL"
+    }
+  ],
+  "errors": [],
+  "suppressed_warnings": 0,
+  "suppressed_errors": 0
+}
