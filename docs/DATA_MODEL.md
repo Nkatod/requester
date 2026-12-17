@@ -307,6 +307,13 @@ AppSettings
 - `ui.sidebar_page` по умолчанию `"collections"` (в спецификации тип `str` без значения; допустимые страницы определит UI-задача).
 - `from_json(text)` без `model_type` тип `AppSettings` пока не определяет — читать настройки нужно как `from_json(text, AppSettings)` (storage-задача T-017/T-018 решит, нужна ли регистрация в автоопределении).
 
+### 2.10.2 Загрузка и сохранение (`requester.core.settings`, `SettingsService`, T-006)
+
+- `SettingsStore(path).load()` не бросает исключений: нет файла → значения по умолчанию (`created=True`, без предупреждения); файл нечитаем из-за ошибки ввода-вывода → значения по умолчанию + предупреждение, файл не трогается; файл битый (не JSON, не объект, неизвестные ключи, неверные значения, `schema` новее поддерживаемой или неизвестного вида) → файл переименовывается в `settings.json.bak` (предыдущий `.bak` перезаписывается), используются значения по умолчанию, `warning` содержит понятный текст (значения из файла в него не попадают). Секции файла по отдельности не «спасаются».
+- Файл без ключа `schema` читается как текущая версия (значения по умолчанию заполняют остальное). Миграции — `core.settings.migrations.MIGRATIONS` (`{версия: функция dict -> dict}` для шага `N → N+1`); пока версия одна (`requester.settings/1`), реестр пуст.
+- `save` — атомарная запись: `settings.json.tmp` → `fsync` → `replace`; при ошибке старый файл цел, `StorageError`. Формат — канонический `to_json` (только значения, отличающиеся от умолчаний; файл по умолчанию — `{"schema": "requester.settings/1"}`).
+- `SettingsService(QObject)` (`app/services/settings_service.py`): `get()` — глубокая копия; `update(patch)` — вложенный patch в форме JSON (`{"appearance": {"theme": "light"}}`): словари сливаются по ключам, прочие значения (списки, скаляры, `None`) заменяют; невалидный patch → `ValidationError`, состояние не меняется; сигнал `changed(section)` — по одному разу для каждой реально изменившейся секции верхнего уровня (`general`, `editor`, `appearance`, `proxy`, `certificates`, `history`, `console`, `ui`, `recent_workspaces`, `last_workspace`) уже после применения; запись на диск — с debounce 300 мс (`flush()` / `close()` пишут сразу, `AppContext.close()` вызывает `close()`); ошибка записи логируется и приходит сигналом `save_failed(str)`, повтор при следующем изменении или `flush()`. `reset_section(name)` / `reset_ui()`; `load_warning` — проблема при старте для показа UI: битый файл и/или неудачная первая запись `settings.json` (сигнал `save_failed` в этот момент ещё некому слушать). При первом запуске (и после битого файла) `settings.json` создаётся сразу.
+
 ### 2.11 JSON Schema моделей (T-004b)
 
 `uv run python -m requester.core.models.schema [OUT_DIR]` пишет `docs/schema/<имя>.json` (по умолчанию) — справочные JSON Schema (режим validation, имена по alias: `schema`, `globals`) для `collection`, `folder`, `request`, `example`, `environment`, `globals`, `settings`, `prepared_request`, `response`, `execution_result`. Файлы коммитятся; тест `test_committed_schemas_are_up_to_date` падает, если модели изменились, а схемы не перегенерированы.
@@ -384,12 +391,29 @@ AppSettings
   "current_values": {
     "globals": {"userId": "7"},
     "environment:8b12aa03-…": {"baseUrl": "http://localhost:8080"},
-    "collection:3f2a9c1e-…": {"token": "<в keyring, если secret>"}
+    "collection:3f2a9c1e-…": {"page": "2"}
   },
+  "secret_current": {"collection:3f2a9c1e-…": ["token"]},
   "tree_expanded": ["3f2a9c1e-…", "b1c2d3e4-…"],
   "cookie_allowlist": ["example.com"]
 }
 ```
+
+### 3.1 Реализация (`requester.core.storage`, T-017a)
+
+- `Workspace.open(path)` / `Workspace.create(path, name)`; репозитории `ws.collections` (`CollectionRepo`), `ws.environments` (`EnvironmentRepo`), `ws.globals` (`GlobalsRepo`). `LocalStateRepo` и current values — T-017b (ниже, §4.1). `ws.ensure_local_dir()` создаёт `.local/` с `.gitignore` (`*`). Все методы синхронные, потокобезопасные (общий `RLock` воркспейса), без глобального состояния.
+- Файл `requester.workspace.json` описан моделью `WorkspaceInfo` (`schema`, `id`, `name`, `created_at`, `collections_order`, `environments_order`; пустые списки порядка не пишутся, §1).
+- Индекс репозитория — снимок `(id, name, файл, mtime_ns + size)` на момент `open`/`reload()`/собственной записи; сами модели читаются с диска при `get(id)` (каждый раз новый объект). `entries()` — порядок из `*_order`, не перечисленные в нём — в конце по имени.
+- Запись: `<имя>.<pid>.tmp` → `fsync` → `os.replace`; перед заменой предыдущая версия копируется в `<файл>.bak` (сбой бэкапа запись не блокирует). Имя файла `<slug>--<8 символов id>.json`; при совпадении имени у другого id префикс id удлиняется (12, 16, … символов). Смена имени — запись в новый файл, старый становится `.bak` нового.
+- Внешние изменения: если файл отличается от снимка (mtime или размер) или удалён, `get`/`save` бросают `ConflictError`; `reload()` пересканирует папку и возвращает `ExternalChanges(added, changed, removed)`; `save(..., overwrite=True)` перезаписывает чужую версию (она остаётся в `.bak`). Метаданные воркспейса (имя, порядок) при внешней правке подхватываются молча.
+- Нечитаемые/невалидные файлы не мешают открыть воркспейс: попадают в `problems` (`LoadProblem`: `invalid`, `newer_version`, `duplicate`); текст ошибок не содержит значений из файла. Два файла с одним `id` — побеждает более новый по mtime, второй — `duplicate`.
+- `Workspace.create` в существующей папке ничего не перезаписывает: `globals.json` пишется только если его нет, содержимое `collections/` и `environments/` не трогается (создание воркспейса поверх папки с потерянным `requester.workspace.json` сохраняет данные).
+- `.bak` и целостность: предыдущая версия `.json`-файла становится `.bak` только если она парсится как JSON; повреждённая копия сохраняется как `<файл>.corrupt`, последний хороший `.bak` остаётся (в том числе при `overwrite=True` и при переименовании). `GlobalsRepo.save` отказывается перезаписывать повреждённый `globals.json` без `overwrite=True`.
+- Первая запись файла, мигрированного из старого формата, дополнительно сохраняет оригинал как `<файл>.v<N>.bak` (N — старая версия); он не перезаписывается следующими сохранениями.
+- `delete(id)` переносит все файлы с этим id (в том числе дубликаты) в `<файл>.deleted.bak` (последнее содержимое), скользящий `.bak` остаётся; до корзины (T-087) это единственный способ восстановления. Файлы `*.bak`, `*.corrupt`, `*.deleted.bak` сканированием не читаются.
+- Переименование: если после записи нового файла не удалось убрать старый (например, он открыт другой программой на Windows), до следующего `reload()` на диске остаются два файла с одним id; при загрузке побеждает более новый, второй попадает в `problems` как `duplicate`.
+- Слишком глубоко вложенный или огромный файл (`RecursionError`/`MemoryError` при разборе) — обычный `LoadProblem(invalid)`, воркспейс открывается.
+- Файлы в `collections/` и `environments/` без расширения `.json` (`.bak`, `.tmp`) и скрытые (`.name.json`) игнорируются.
 
 ## 4. Переменные
 
@@ -402,7 +426,12 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 - Выключенная переменная (`enabled=false`) считается отсутствующей.
 - Значение переменной = **current value**, если оно задано, иначе **initial value**.
 - Скрипты читают и пишут current values. Initial value меняется только явно: в редакторе или кнопкой **Persist** («current → initial»). **Reset** — «initial → current».
-- Current values обычных переменных — в `.local/state.json`; secret-переменных — в keyring (после T-058; до этого — тоже в `.local`).
+- Current values обычных переменных — в `.local/state.json`; secret-переменных — в `SecretStore` (keyring, T-058).
+- **Реализация (T-017b, `core.storage.LocalStateRepo`).** `LocalStateRepo(ws, secret_store=None, autosave=True)` — по одному на открытый `Workspace` (в `Workspace` не встроен). Файл `.local/state.json` (`requester.local-state/1`, версия объявляется через `ws.migrations.declare("local-state", 1)`): `active_environment_id`, `current_values` (`globals` / `environment:<id>` / `collection:<id>` → `{имя: значение}`), `secret_current` (только **имена** секретных current values по тем же ключам), `tree_expanded`, `cookie_allowlist` (список строк; нормализует `CookieAllowlist`).
+  - API по областям (`VarScope.GLOBAL` — `owner_id=None`; `ENVIRONMENT`/`COLLECTION` — id владельца; `DATA`/`LOCAL`/`DYNAMIC` не хранятся → `ValidationError`): `get_current`, `set_current(..., secret=False)`, `unset_current`, `current_values`, `is_secret`, `reset(scope, owner, names=None)` (удаляет current values — снова действует initial; секреты удаляются и из `SecretStore`), `persist(scope, owner, names=None)` (current → initial в `Globals`/`Environment`/`Collection` через их репозитории; отсутствующие переменные создаются; возвращает `PersistResult(updated, skipped_secrets)`). **`persist` не переносит секреты в файлы воркспейса**: переменные с `type="secret"` и значения, записанные с `secret=True`, пропускаются.
+  - Запись: каждое изменение сразу пишется атомарно (`.bak`, как в §3.1); `with repo.batch():` — одна запись на выходе; `autosave=False` — только по `flush()`. Если запись не удалась, `StorageError`, но изменение остаётся в памяти и уйдёт со следующим `flush()`. Внешние правки `state.json` не отслеживаются (файл принадлежит одному экземпляру приложения, побеждает последняя запись).
+  - **Секреты.** `SecretStore` — протокол `get/set/delete(key)` (`key` = `requester/<workspace id>/<scope key>/<имя>`, значения в ключе нет). `set_current(secret=True)` кладёт значение в хранилище, в файл попадает только имя в `secret_current`; читается из хранилища лениво и кэшируется в памяти. **Без `SecretStore` (до T-058) секретные current values живут только в памяти сессии и на диск не пишутся** (после перезапуска они пусты; поздний `attach_secret_store` переносит их в хранилище). Сбой хранилища не роняет приложение: значение остаётся в памяти, в лог — только тип исключения. Значения секретов не попадают в `repr`, логи и тексты ошибок.
+  - **Повреждённый файл**: приложение открывается, `repo.problem` = `LoadProblem(invalid)`; берётся `state.json.bak`, если он годен, иначе пустое состояние; при первой записи повреждённый файл сохраняется как `state.json.corrupt` (он не заменяет хороший `.bak`). **Файл новее известной версии** — читается, если укладывается в модель (`read_only=True`, `LoadProblem(newer_version)`, изменения живут только в памяти и не пишутся), иначе — игнорируется (`LoadProblem(newer_version)`, пустое состояние в памяти), файл не перезаписывается. Мигрированный файл при первой записи сохраняет оригинал как `state.json.v<N>.bak`.
 - Local-переменные (`pm.variables.set`) временные: живут одно выполнение запроса при одиночной отправке или весь прогон раннера (как в Postman), на диск не пишутся.
 
 ### 4.2 Правила резолва
@@ -411,6 +440,14 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 - Значения могут содержать другие переменные — резолв рекурсивный, глубина ≤ 10; цикл → оставить как есть + предупреждение.
 - Неразрешённая переменная остаётся в тексте буквально и попадает в `unresolved_variables`.
 - Динамические переменные `{{$name}}` генерируют новое значение при каждом вхождении.
+- Реализация — `core.variables` (T-011). Решения, которых нет в спецификации Postman (наши, с Postman не сверялись, кроме отмеченного):
+  - **Дубликаты ключа в одной области:** побеждает первая *включённая* запись; выключенный дубликат никогда не скрывает включённый.
+  - **`{{$name}}` и пользовательская переменная с тем же именем:** побеждает встроенная динамическая переменная. Неизвестное `$foo` ищется как обычная переменная, иначе попадает в `unresolved`.
+  - **Вложенные ссылки** резолвятся по полному контексту (все области), а не только по области, где лежит значение.
+  - **Глубина:** ссылка в исходном тексте — глубина 1; значение переменной, найденной на глубине *k*, раскрывается на глубине *k+1*. Цепочка ровно из 10 переменных резолвится; 11-я ссылка остаётся буквально + предупреждение `depth`.
+  - **Предупреждения** (`Resolved.warnings`, без значений переменных — только имена): `cycle` (ссылка ведёт к переменной, которая уже раскрывается), `depth`, `limit` (исчерпан бюджет раскрытий: ≤ 20 000 раскрытий и ≤ 32 Mi символов подставленного текста на один вызов; защита от экспоненциального роста взаимных ссылок). Во всех случаях ссылка остаётся в тексте буквально и в `unresolved` не попадает. В `used` не попадают переменные, которые не были подставлены.
+  - Раскрытие одной и той же нединамической переменной внутри одного вызова `resolve` переиспользуется; значения с `{{$...}}` не кэшируются (новое значение на каждое вхождение).
+  - Значения секретных переменных подставляются в текст, но не попадают в `repr`, логи и тексты предупреждений/ошибок.
 - Где применяется резолв: URL, ключи и значения query, значения path-переменных, ключи и значения заголовков, raw-тело, ключи и значения urlencoded/form-data, пути файлов в form-data и binary, все поля auth. В настройках запроса резолва нет.
 
 ### 4.3 Динамические переменные
@@ -420,6 +457,14 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
 Обязательные (T-011): `$guid`, `$randomUUID`, `$timestamp` (Unix, сек), `$isoTimestamp`, `$randomInt` (0–1000), `$randomBoolean`, `$randomAlphaNumeric`, `$randomHexadecimal`, `$randomIP`, `$randomIPV6`, `$randomEmail`, `$randomFirstName`, `$randomLastName`, `$randomFullName`, `$randomUserName`, `$randomPhoneNumber`, `$randomUrl`, `$randomWord`, `$randomLoremSentence`, `$randomColor`.
 
 Желательные: `$randomMACAddress`, `$randomPassword`, `$randomLocale`, `$randomUserAgent`, `$randomSemver`, `$randomNamePrefix`, `$randomNameSuffix`, `$randomExampleEmail`, `$randomCity`, `$randomStreetName`, `$randomStreetAddress`, `$randomCountry`, `$randomCountryCode`, `$randomLatitude`, `$randomLongitude`, `$randomHexColor`, `$randomDomainName`, `$randomDomainWord`, `$randomWords`, `$randomLoremWord`, `$randomLoremParagraph`, `$randomDateFuture`, `$randomDatePast`, `$randomDateRecent`, `$randomPrice`, `$randomCurrencyCode`, `$randomJobTitle`, `$randomCompanyName`, `$randomFileName`, `$randomFileExt`, `$randomMimeType`, `$randomProtocol`, `$randomAbbreviation`.
+
+Форматы (наши решения; сверено с Postman только там, где указано «как в Postman»):
+
+- `$randomAlphaNumeric`, `$randomHexadecimal` — **один** символ (как в Postman); hex в нижнем регистре.
+- `$randomInt` — целое от 0 до 1000 включительно.
+- `$timestamp` — Unix-время в секундах, `$isoTimestamp` и `$randomDate{Future,Past,Recent}` — ISO 8601 в UTC с миллисекундами и `Z` (`2026-12-14T10:30:45.123Z`), **не** JS-формат даты Postman. Future/Past — в пределах года, Recent — в пределах суток назад.
+- `$guid` = `$randomUUID` — UUID v4. `$randomPhoneNumber` — `###-###-####`. `$randomIPV6` — 8 групп по 4 hex-символа.
+- Генераторы не криптостойкие (в том числе `$randomPassword`): случайность и время внедряются (`DynamicSource`), что делает тесты детерминированными.
 
 Каждая переменная имеет описание и пример — для автодополнения.
 
@@ -431,6 +476,16 @@ Global  <  Collection  <  Environment  <  Data (итерация раннера)
               "path": "/", "expires": "2027-01-01T00:00:00Z", "secure": true,
               "http_only": true, "same_site": "Lax", "created_at": "…"}]}
 ```
+
+- Реализация — `requester.core.cookies.CookieJar` (T-016). Для `host_only = true` `domain` — хост ответа; иначе значение атрибута `Domain` без ведущей точки, в нижнем регистре, IDN — punycode.
+- Идентичность cookie — `(name, domain, path)`; при замене `created_at` сохраняется. Порядок в файле — порядок создания.
+- Сессионные cookies (`expires = null`) тоже сохраняются; истёкшие в файл не пишутся и при загрузке отбрасываются.
+- Запись атомарная (tmp в той же папке → fsync → replace). Файл более новой схемы → `MigrationError`; отдельные невалидные записи пропускаются с предупреждением в логе (без значений).
+- Список доменов для скриптов (`cookie_allowlist`) лежит в `state.json` (§3), не в этом файле.
+- При загрузке `domain` и `path` нормализуются так же, как при `upsert` (регистр, ведущая/хвостовая точка, `path` без `/` → `/`); записи с пустым именем или доменом отбрасываются.
+- Лимиты против враждебных серверов: не более 180 cookies на домен и 3000 всего; при превышении сначала удаляются истёкшие, затем самые старые по `created_at`.
+- Битый `cookies.json` (не JSON, неизвестная схема) → `StorageError`, схема новее → `MigrationError`: вызывающий код обязан обработать ошибку (работать с пустым jar и показать предупреждение) и не блокировать запуск приложения.
+- Известное ограничение: списка публичных суффиксов (PSL) в зависимостях нет, поэтому атрибут `Domain` отклоняется эвристикой — одна метка (`com`) или короткий список типовых двухуровневых реестров (`co.uk`, `com.au`, …). Редкий суффикс вне списка (например, `pvt.k12.ma.us`) может быть принят как обычный домен.
 
 ## 6. История (`.local/history.sqlite`)
 
@@ -459,6 +514,15 @@ CREATE INDEX ix_history_created ON history(created_at DESC);
 CREATE INDEX ix_history_url ON history(url);
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схемы
 ```
+
+### 6.1 Реализация (`requester.core.history`, T-018)
+
+- Версия схемы — `meta.schema_version` (сейчас `1`); миграции — `core/history/schema.py`, каждый шаг в своей транзакции; база новее кода → `MigrationError`.
+- `HistoryStore(path, settings, *, tz, clock)`: `add(entry, secrets=()) -> HistoryEntry` (сохранённая, замаскированная и усечённая копия), `get(id)`, `list_grouped_by_day(limit, offset, search) -> list[HistoryDayGroup]`, `count(search)`, `delete(id)`, `delete_day(date)`, `clear()`, `apply_retention()`, `update_settings()`, `close()`. `entry_from_result(...)` собирает `HistoryEntry` из `Request` и `ExecutionResult`.
+- Потоки: методы синхронные и блокирующие; соединение открыто с `check_same_thread=False`, все операции под одним `RLock` — хранилище можно использовать из любых потоков (воркеры `run_blocking`), но не из UI-потока.
+- `limit`/`offset` считаются в записях, а не в группах (день может продолжиться на следующей странице). «День» — календарный день в часовом поясе `tz` (по умолчанию системный). `search` — подстрока без учёта регистра (ASCII) по методу, URL, шаблону URL и статусу; несколько слов — через И.
+- Политика хранения: при открытии, при смене настроек и каждые 100 вставок; `max_entries = 0` и `max_age_days = 0` — без ограничения; `max_body_kb = 0` — тело не хранится (пустое, `response_body_truncated = 1`); `save_response_body = false` — `response_body` равен `NULL`. Флаг `enabled` проверяет вызывающий сервис, хранилище пишет всё, что ему дали.
+- Маскирование (`core/history/masking.py`): значения `Authorization`/`Proxy-Authorization`/`Cookie`/`Set-Cookie`, параметры `token`/`access_token`/`client_secret`/`password` (URL, query, urlencoded- и form-data-тело), секретные поля `auth.configs` (кроме чистых ссылок `{{var}}`), `auth.raw_postman` не сохраняется; плюс каждое вхождение переданных значений `secrets` (в обычном, JSON-экранированном и percent-encoded виде) в URL, снимке запроса, сообщении об ошибке, заголовках и теле ответа. Маскирование выполняется до усечения тела.
 
 ## 7. Секреты (keyring)
 
@@ -502,5 +566,6 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);   -- версия схем
 - Каждый файл содержит `schema: "requester.<kind>/<N>"`.
 - Реестр миграций `core.storage.migrations`: функции `migrate_<kind>_<N>_to_<N+1>(data: dict) -> dict`.
 - При открытии воркспейса файлы старых версий мигрируются в памяти; при первой записи сохраняются в новой версии, старый файл — в `*.bak`.
-- Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением.
+- Файл более новой версии, чем знает приложение, открывается только на чтение с предупреждением (если он всё ещё укладывается в текущую модель; иначе — `LoadProblem(invalid)`). Для `requester.workspace.json` новее известной версии — весь воркспейс только для чтения.
+- Реализация: `MigrationRegistry` (`register(kind, from_version)`, `migrate`), общий экземпляр `MIGRATIONS`; шаги не должны вставлять в ошибки значения из файла. Версии «kind» — `workspace`, `collection`, `environment`, `globals` (`local-state` объявляет `LocalStateRepo` через `declare`, T-017b).
 - Изменение формата без миграции и теста на неё не принимается (DoD).

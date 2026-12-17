@@ -93,7 +93,7 @@ tests/
 | `fake_transport` | `HttpTransport` без сети с заранее заданными ответами |
 | `fake_secrets` | `SecretStore` в памяти |
 | `script_engine` | `InProcessScriptEngine` (быстро) / `subprocess_script_engine` (реальный ScriptHost) |
-| `app_context` | `AppContext` поверх `tmp_workspace` для UI-тестов |
+| `app_context` | `AppContext` поверх `tmp_workspace` для UI-тестов. Сейчас (T-006) — `tests/ui/conftest.py`: изолированные настройки и логи в `tmp_path` (`app_paths`), без воркспейса. Глобальные хуки исключений не ставятся: тест, проверяющий их, вызывает `app_context.error_reporter.install()` сам (pytest-qt подменяет `sys.excepthook` на время вызова теста) |
 | `main_window` | Открытое главное окно (qtbot) |
 
 ## 5. Маркеры и команды
