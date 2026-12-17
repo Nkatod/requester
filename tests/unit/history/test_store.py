@@ -382,9 +382,9 @@ def test_page_of_10000_entries_is_fast(store: HistoryStore, now: datetime, db_pa
     assert store.count() == 10_000
 
     def best_ms(fn: Callable[[], object], runs: int = 5) -> float:
-        # Budget is 50 ms (typically ~5 ms); asserted with 3x headroom since the suite also runs on a loaded
-        # machine. Fastest of several runs with the GC quiesced: a GC pause on the large heap of the
-        # full suite must not turn a performance budget into a flaky test.
+        # Budget is 50 ms (typically ~5 ms), asserted with 3x headroom: the suite may run on a
+        # loaded machine. Fastest of several runs with the GC quiesced: a GC pause on the large
+        # heap of the full suite must not turn a performance budget into a flaky test.
         fn()
         gc.collect()
         gc.disable()
