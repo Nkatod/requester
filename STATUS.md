@@ -62,7 +62,7 @@
 | T-013b | ↳ HTTP-транспорт: редиректы, TLS, прокси, HTTP/2, загрузка в файл, NetworkInfo | core-http | P0 | M | T-013a | IN_PROGRESS | dev-23 | 2026-12-17 | — |  |
 | T-014 | Подготовка запроса (prepare) | core-http | P0 | L | T-010, T-011 | TODO | — | — | — | Разбита на T-014a, T-014b |
 | T-014a | ↳ Prepare: auth-наследование, резолв, query, авто-заголовки, отображаемая версия | core-http | P0 | M | T-010, T-011 | DONE | dev-20 | 2026-12-16 | 2026-12-17 | prepare: auth-наследование, резолв, URL, авто-заголовки, display; ревью CHANGES → исправлено (B1 маскирование, B2 структура URL); f1e3336 |
-| T-014b | ↳ Prepare: тела запроса | core-http | P0 | M | T-014a | IN_PROGRESS | dev-24 | 2026-12-17 | — |  |
+| T-014b | ↳ Prepare: тела запроса | core-http | P0 | M | T-014a | IN_PROGRESS | dev-24 | 2026-12-17 | — | Код сдан (1657c8c), на ревью |
 | T-015 | Авторизация: реестр + No Auth, Inherit, Basic, Bearer, API Key | core-http | P0 | S | T-014 | TODO | — | — | — |  |
 | T-016 | Cookie jar | core-http | P0 | M | T-004 | DONE | dev-12 | 2026-12-14 | 2026-12-16 | cookie jar RFC 6265, allowlist, ScriptCookies, лимиты; ревью APPROVE + доработка; ef6e6d3 |
 | T-017 | Хранилище воркспейса | core-data | P0 | L | T-004 | DONE | — | — | 2026-12-16 | Обе части слиты (T-017a bfba2d0, T-017b) |
@@ -80,6 +80,7 @@
 | T-031 | Виджет KeyValueTable (+ Bulk Edit) | ui | P0 | M | T-005 | DONE | dev-15 | 2026-12-14 | 2026-12-17 | KeyValueTable + Bulk Edit, 44 UI-теста; ревью APPROVE; 16e6c68. Доработки — B-001 |
 | B-001 | KeyValueTable: доработки по ревью T-031 | ui | P2 | S | T-031 | TODO | — | — | — | Bulk Edit при переименовании, guard paste, доступность, токены |
 | B-002 | Импорт Postman: потери данных по ревью T-021b | core-data | P2 | S | T-021b | TODO | — | — | — | originalRequest.auth у examples молча теряется; схлопывание ключей при замене суррогатов; location без обрезки |
+| B-003 | Флак tests/support/test_server.py::test_digest_auth (ConnectionResetError/WinError 10053 в полном прогоне) | infra | P1 | S | T-003 | TODO | — | — | — | Падает 1 из N параметров при полном прогоне, в изоляции зелёный; закрывать соединения/keep-alive в тестовом сервере или клиенте теста |
 | T-032 | Виджет CodeEditor | ui | P0 | L | T-005 | TODO | — | — | — |  |
 | T-033 | VariableLineEdit и подсветка переменных | ui | P0 | M | T-005, T-011 | TODO | — | — | — |  |
 | T-034 | Вкладки workbench | ui | P0 | M | T-030 | TODO | — | — | — |  |
@@ -258,3 +259,4 @@
 | 2026-12-17 | manager | T-021b, T-021 | DONE: ревью APPROVE, слито 16592d6 (1968 тестов зелёные); B-002 и вопрос Q-8 заведены |
 | 2026-12-17 | manager | T-014a | DONE: слито f1e3336 (2215 тестов зелёные) |
 | 2026-12-17 | manager | T-014b | взяла в работу (dev-24) |
+| 2026-12-17 | dev-24 | T-014b | код сдан (1657c8c), на ревью; заведён B-003 (флак digest-теста, замечен 4-й раз) |
