@@ -1,0 +1,267 @@
+{
+  "schema": "requester.collection/1",
+  "id": "0c9d8e5b-7a41-4b0f-8a52-6d1f3c4e2b02",
+  "name": "Body modes",
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    },
+    {
+      "key": "user",
+      "value": "alice"
+    }
+  ],
+  "items": [
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Raw JSON",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"id\": 1,\n  \"items\": [1, 2, 3],\n  \"ok\": true\n}"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Raw text",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain"
+        }
+      ],
+      "body": {
+        "mode": "raw",
+        "raw": "plain text body\nsecond line",
+        "raw_language": "text"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Raw XML",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml"
+        }
+      ],
+      "body": {
+        "mode": "raw",
+        "raw": "<note><to>Tove</to><from>Jani</from></note>",
+        "raw_language": "xml"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Raw HTML",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "body": {
+        "mode": "raw",
+        "raw": "<p>Hello</p>",
+        "raw_language": "html"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Raw JavaScript",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "body": {
+        "mode": "raw",
+        "raw": "console.log('hi');",
+        "raw_language": "javascript"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Urlencoded",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/x-www-form-urlencoded"
+        }
+      ],
+      "body": {
+        "mode": "urlencoded",
+        "urlencoded": [
+          {
+            "key": "grant_type",
+            "value": "password"
+          },
+          {
+            "key": "username",
+            "value": "{{user}}",
+            "description": "Login"
+          },
+          {
+            "key": "scope",
+            "value": "read write"
+          },
+          {
+            "key": "debug",
+            "value": "1",
+            "enabled": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Form-data with files",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "body": {
+        "mode": "formdata",
+        "formdata": [
+          {
+            "key": "title",
+            "value": "Report"
+          },
+          {
+            "key": "meta",
+            "value": "{\"a\": 1}",
+            "content_type": "application/json"
+          },
+          {
+            "key": "document",
+            "type": "file",
+            "src": [
+              "data/report.pdf"
+            ]
+          },
+          {
+            "key": "attachments",
+            "type": "file",
+            "src": [
+              "data/one.txt",
+              "data/two.txt"
+            ]
+          },
+          {
+            "key": "empty_file",
+            "type": "file"
+          },
+          {
+            "key": "skipped",
+            "value": "no",
+            "enabled": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Binary file",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        }
+      ],
+      "body": {
+        "mode": "binary",
+        "binary_src": "data/payload.bin"
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "GraphQL",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "body": {
+        "mode": "raw",
+        "raw": "{\n  \"query\": \"query ($id: ID!) {\\n  pet(id: $id) {\\n    name\\n  }\\n}\",\n  \"variables\": {\n    \"id\": \"42\"\n  }\n}"
+      },
+      "extras": {
+        "request": {
+          "body": {
+            "graphql": {
+              "query": "query ($id: ID!) {\n  pet(id: $id) {\n    name\n  }\n}",
+              "variables": "{\"id\": \"42\"}"
+            },
+            "mode": "graphql"
+          }
+        }
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "name": "Disabled body",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      },
+      "body": {
+        "raw": "ignored",
+        "raw_language": "text"
+      },
+      "extras": {
+        "request": {
+          "body": {
+            "disabled": true,
+            "mode": "raw"
+          }
+        }
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "name": "Empty body",
+      "method": "POST",
+      "url": {
+        "raw": "{{baseUrl}}/echo"
+      }
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "schema": "requester.collection/1",
+  "id": "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f05",
+  "name": "Saved examples",
+  "variables": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765"
+    }
+  ],
+  "items": [
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Get user",
+      "url": {
+        "raw": "{{baseUrl}}/echo?id=1",
+        "query": [
+          {
+            "key": "id",
+            "value": "1"
+          }
+        ]
+      },
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json"
+        }
+      ],
+      "examples": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "OK",
+          "request": {
+            "url": {
+              "raw": "{{baseUrl}}/echo?id=1",
+              "query": [
+                {
+                  "key": "id",
+                  "value": "1"
+                }
+              ]
+            },
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "response": {
+            "status": 200,
+            "reason": "OK",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-Id",
+                "value": "r-1"
+              }
+            ],
+            "body": "{\n  \"id\": 1,\n  \"name\": \"Alice\"\n}",
+            "body_language": "json"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Not found",
+          "request": {
+            "url": {
+              "raw": "{{baseUrl}}/echo?id=1",
+              "query": [
+                {
+                  "key": "id",
+                  "value": "1"
+                }
+              ]
+            },
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "response": {
+            "status": 404,
+            "reason": "Not Found",
+            "headers": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": "{\"error\": \"not found\"}",
+            "body_language": "json"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Empty",
+          "request": {
+            "url": {
+              "raw": "{{baseUrl}}/echo?id=1",
+              "query": [
+                {
+                  "key": "id",
+                  "value": "1"
+                }
+              ]
+            },
+            "headers": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "response": {
+            "status": 204,
+            "reason": "No Content"
+          }
+        }
+      ],
+      "extras": {
+        "response": [
+          {
+            "cookie": [
+              {
+                "name": "sid",
+                "value": "abc",
+                "domain": "127.0.0.1",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "cookie": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "No redirects",
+      "url": {
+        "raw": "{{baseUrl}}/redirect/3"
+      },
+      "settings": {
+        "verify_ssl": false,
+        "follow_redirects": false,
+        "follow_original_method": true,
+        "follow_authorization_header": true,
+        "remove_referer_on_redirect": true,
+        "encode_url": false,
+        "disable_cookie_jar": true,
+        "max_redirects": 3
+      },
+      "extras": {
+        "protocolProfileBehavior": {
+          "disableBodyPruning": true
+        }
+      }
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Strict TLS off",
+      "url": {
+        "raw": "https://localhost:8443/echo"
+      },
+      "settings": {
+        "verify_ssl": false
+      }
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  }
+}

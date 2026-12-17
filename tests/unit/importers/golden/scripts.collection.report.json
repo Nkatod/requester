@@ -1,0 +1,59 @@
+{
+  "importer_id": "postman.collection",
+  "source_name": "scripts.json",
+  "counts": {
+    "collections": 1,
+    "folders": 1,
+    "requests": 3,
+    "examples": 0,
+    "environments": 0,
+    "globals": 0,
+    "variables": 1,
+    "secret_variables": 0
+  },
+  "warnings": [
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "event[0] (prerequest)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "event[1] (test)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Folder with scripts: event[0] (prerequest)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Folder with scripts: event[1] (test)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Folder with scripts / Signed request: event[0] (prerequest)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Folder with scripts / Signed request: event[1] (test)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Folder with scripts / Disabled script: event[0] (prerequest)"
+    },
+    {
+      "code": "script_disabled",
+      "message": "A JavaScript script was imported disabled (scripts must be rewritten in Python)",
+      "location": "Test only: event[0] (test)"
+    }
+  ],
+  "errors": [],
+  "suppressed_warnings": 0,
+  "suppressed_errors": 0
+}

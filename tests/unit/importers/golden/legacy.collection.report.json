@@ -1,0 +1,18 @@
+{
+  "importer_id": "postman.collection",
+  "source_name": "legacy.json",
+  "counts": {
+    "collections": 1,
+    "folders": 1,
+    "requests": 4,
+    "examples": 0,
+    "environments": 0,
+    "globals": 0,
+    "variables": 0,
+    "secret_variables": 0
+  },
+  "warnings": [],
+  "errors": [],
+  "suppressed_warnings": 0,
+  "suppressed_errors": 0
+}

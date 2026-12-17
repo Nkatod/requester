@@ -1,0 +1,105 @@
+{
+  "schema": "requester.collection/1",
+  "id": "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a06",
+  "name": "Legacy v2.0",
+  "description": "Exported by an old Postman: string URLs, string headers.",
+  "items": [
+    {
+      "kind": "folder",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Old folder",
+      "description": "plain string description",
+      "items": [
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Plain URL request",
+          "description": "headers as one string",
+          "url": {
+            "raw": "http://127.0.0.1:8765/echo?a=1&b=two",
+            "query": [
+              {
+                "key": "a",
+                "value": "1"
+              },
+              {
+                "key": "b",
+                "value": "two"
+              }
+            ]
+          },
+          "headers": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "X-Legacy",
+              "value": "yes"
+            }
+          ],
+          "body": {
+            "mode": "raw"
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Header array",
+          "method": "POST",
+          "url": {
+            "raw": "http://127.0.0.1:8765/echo"
+          },
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "description": "json"
+            }
+          ],
+          "body": {
+            "mode": "raw",
+            "raw": "{\"legacy\": true}",
+            "raw_language": "text"
+          }
+        },
+        {
+          "kind": "request",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Urlencoded",
+          "method": "POST",
+          "url": {
+            "raw": "http://127.0.0.1:8765/echo"
+          },
+          "body": {
+            "mode": "urlencoded",
+            "urlencoded": [
+              {
+                "key": "x",
+                "value": "1"
+              },
+              {
+                "key": "y",
+                "value": "2",
+                "enabled": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "request",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Request given only as a string",
+      "url": {
+        "raw": "http://127.0.0.1:8765/status/200"
+      }
+    }
+  ],
+  "extras": {
+    "info": {
+      "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json"
+    }
+  }
+}

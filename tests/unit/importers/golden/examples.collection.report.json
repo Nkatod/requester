@@ -1,0 +1,18 @@
+{
+  "importer_id": "postman.collection",
+  "source_name": "examples.json",
+  "counts": {
+    "collections": 1,
+    "folders": 0,
+    "requests": 3,
+    "examples": 3,
+    "environments": 0,
+    "globals": 0,
+    "variables": 1,
+    "secret_variables": 0
+  },
+  "warnings": [],
+  "errors": [],
+  "suppressed_warnings": 0,
+  "suppressed_errors": 0
+}
