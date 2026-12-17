@@ -3,7 +3,16 @@
 All functions treat ``{{variables}}`` as opaque and never resolve them.
 """
 
-from .encode import EncodeMode, encode, ensure_scheme, to_ascii_host
+from .encode import (
+    EncodeMode,
+    encode,
+    encode_path_segment,
+    encode_query_key,
+    encode_query_value,
+    encode_variants,
+    ensure_scheme,
+    to_ascii_host,
+)
 from .parts import QueryItem, UrlParts, build, build_query, parse, parse_query
 from .sync import (
     apply_query_change,
@@ -22,6 +31,10 @@ __all__ = [
     "build",
     "build_query",
     "encode",
+    "encode_path_segment",
+    "encode_query_key",
+    "encode_query_value",
+    "encode_variants",
     "ensure_scheme",
     "extract_path_variables",
     "fill_path_variables",
