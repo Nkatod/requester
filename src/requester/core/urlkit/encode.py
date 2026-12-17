@@ -12,7 +12,16 @@ from typing import Literal
 from ._scan import VAR_RE, split_outside
 from .parts import QueryItem, build, parse
 
-__all__ = ["EncodeMode", "encode", "ensure_scheme", "to_ascii_host"]
+__all__ = [
+    "EncodeMode",
+    "encode",
+    "encode_path_segment",
+    "encode_query_key",
+    "encode_query_value",
+    "encode_variants",
+    "ensure_scheme",
+    "to_ascii_host",
+]
 
 type EncodeMode = Literal["auto", "none"]
 
@@ -22,6 +31,7 @@ _QUERY_KEY = _C0 | set(" \"#<>'&=")
 _QUERY_VALUE = _C0 | set(" \"#<>'&")
 _FRAGMENT = _C0 | set(' "<>`')
 _USERINFO = _PATH | set("/:;=@[\\]^|")
+_PATH_SEGMENT = _PATH | set("/?#")
 
 _HEX_ESCAPE_RE = re.compile(r"%[0-9A-Fa-f]{2}")
 
@@ -112,6 +122,39 @@ def encode(raw: str, mode: EncodeMode = "auto") -> str:
             fragment=None if parts.fragment is None else _pct(parts.fragment, _FRAGMENT),
         )
     )
+
+
+def encode_query_key(text: str) -> str:
+    """Encode one *resolved* query key so that it cannot change the URL structure.
+
+    ``&``, ``=``, ``#``, space, quotes, ``<>`` and non-ASCII are escaped; ``%XX`` and ``{{vars}}``
+    stay (so applying it twice, or after :func:`encode`, changes nothing).
+    """
+    return _pct(text, _QUERY_KEY)
+
+
+def encode_query_value(text: str) -> str:
+    """Encode one *resolved* query value (``&``, ``#``, space, quotes, ``<>``, non-ASCII...)."""
+    return _pct(text, _QUERY_VALUE)
+
+
+def encode_path_segment(text: str) -> str:
+    """Encode a value that replaces one path segment (a path variable): also ``/``, ``?``, ``#``."""
+    return _pct(text, _PATH_SEGMENT)
+
+
+def encode_variants(text: str) -> list[str]:
+    """Every form in which ``text`` may appear inside an encoded URL (without ``text`` itself).
+
+    The same value is escaped differently in the path, a path variable, a query key or value, the
+    fragment and the user info; used to find a secret value in an encoded URL.
+    """
+    forms = {
+        _pct(text, unsafe)
+        for unsafe in (_PATH, _PATH_SEGMENT, _QUERY_KEY, _QUERY_VALUE, _FRAGMENT, _USERINFO)
+    }
+    forms.discard(text)
+    return sorted(forms)
 
 
 def ensure_scheme(raw: str, default: str = "http") -> str:
