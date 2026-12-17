@@ -1,9 +1,11 @@
 """Every failure becomes a TransportError of the right kind with a readable message (T-013a)."""
 
 import asyncio
+import logging
 import socket
 import ssl
 import time
+import traceback
 from collections.abc import Callable
 
 import httpcore2
@@ -249,3 +251,144 @@ def test_mapping_looks_into_exception_groups() -> None:
     outer = httpx2.ConnectError("All connection attempts failed")
     outer.__cause__ = group
     assert map_exception(outer, host="localhost", port=80).kind is TransportErrorKind.CONNECT
+
+
+# ------------------------------------------------------------------ review fixes (iteration 1)
+
+
+def test_read_timeout_over_tls_is_a_timeout_not_a_tls_error(https_server: RunningServer) -> None:
+    options = TransportOptions(verify_ssl=False, read_timeout_ms=300)
+    with pytest.raises(TransportError) as info:
+        send(https_server.url("/delay/3000"), options=options)
+    assert info.value.kind is TransportErrorKind.TIMEOUT
+
+
+def test_total_timeout_over_tls(https_server: RunningServer) -> None:
+    options = TransportOptions(verify_ssl=False, timeout_ms=300)
+    with pytest.raises(TransportError) as info:
+        send(https_server.url("/delay/3000"), options=options)
+    assert info.value.kind is TransportErrorKind.TIMEOUT
+
+
+@pytest.mark.http2
+def test_read_timeout_over_http2(http2_server: RunningServer) -> None:
+    options = TransportOptions(verify_ssl=False, read_timeout_ms=300)
+    with pytest.raises(TransportError) as info:
+        send(http2_server.url("/delay/3000"), options=options)
+    assert info.value.kind is TransportErrorKind.TIMEOUT
+
+
+async def test_connect_timeout_during_a_silent_tls_handshake() -> None:
+    # a TCP listener that never answers the ClientHello
+    async with RawServer(responder=lambda raw: None) as server, HttpxTransport() as transport:
+        with pytest.raises(TransportError) as info:
+            await transport.send(
+                prepared(f"https://127.0.0.1:{server.port}/"),
+                TransportOptions(verify_ssl=False, connect_timeout_ms=300),
+            )
+    assert info.value.kind is TransportErrorKind.TIMEOUT
+
+
+@pytest.mark.parametrize("port", ["99999", "0", "-1", "65536"])
+def test_invalid_port_fails_immediately(port: str) -> None:
+    started = time.perf_counter()
+    with pytest.raises(TransportError) as info:
+        send(f"http://127.0.0.1:{port}/")
+    assert time.perf_counter() - started < 1.0
+    assert info.value.kind is TransportErrorKind.OTHER
+    assert "port" in info.value.user_message
+
+
+@pytest.mark.parametrize(
+    ("method", "headers", "body"),
+    [
+        ("POST", [("Content-Length", "3")], b"abcdef"),  # too much data
+        ("POST", [("Content-Length", "10")], b"abc"),  # too little data
+        ("GET", [("Content-Length", "5")], None),  # declared, nothing to send
+    ],
+)
+def test_content_length_mismatch_is_a_protocol_error(
+    http_server: RunningServer,
+    caplog: pytest.LogCaptureFixture,
+    method: str,
+    headers: list[tuple[str, str]],
+    body: bytes | None,
+) -> None:
+    with pytest.raises(TransportError) as info:
+        send(http_server.url("/echo"), method, headers=headers, body=body)
+    assert info.value.kind is TransportErrorKind.PROTOCOL
+    assert "Content-Length" in info.value.user_message
+    assert not [
+        r for r in caplog.records if r.levelno >= logging.WARNING and r.name.startswith("requester")
+    ]
+
+
+def test_unsupported_protocol_is_a_user_error_without_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with pytest.raises(TransportError) as info:
+        send("ftp://example.com/file")
+    assert info.value.kind is TransportErrorKind.OTHER
+    assert "Unsupported protocol" in info.value.user_message
+    assert not [
+        r for r in caplog.records if r.levelno >= logging.WARNING and r.name.startswith("requester")
+    ]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        {"headers": [("X-Bad", f"{SECRET}\r\nInjected: 1")]},
+        {"headers": [("X-Bad\r\n", SECRET)]},
+        {"url": f"http://exa mple.com:{SECRET}/"},
+    ],
+)
+def test_traceback_does_not_show_quoted_secrets(
+    http_server: RunningServer, case: dict[str, object]
+) -> None:
+    url = str(case.get("url", http_server.url("/echo")))
+    headers = case.get("headers", [])
+    assert isinstance(headers, list)
+    with pytest.raises(TransportError) as info:
+        send(url, headers=headers)
+    text = "".join(traceback.format_exception(info.value))
+    assert SECRET not in text
+    assert SECRET not in "".join(traceback.format_exception(info.value, chain=True))
+    assert info.value.__cause__ is None
+    assert_clean(info.value)
+
+
+def test_secrets_stay_out_of_logs_on_http2(
+    http2_server: RunningServer, caplog: pytest.LogCaptureFixture
+) -> None:
+    logging.getLogger().setLevel(logging.DEBUG)
+    caplog.set_level(logging.DEBUG)
+    response = send(
+        http2_server.url("/echo?token=h2-query-secret"),
+        headers=[("X-Api-Key", "h2-header-secret"), ("Authorization", "Bearer h2-bearer-secret")],
+        options=TransportOptions(verify_ssl=False),
+    )
+    assert response.http_version == "HTTP/2"
+    for secret in ("h2-query-secret", "h2-header-secret", "h2-bearer-secret"):
+        assert secret not in caplog.text
+
+
+def test_missing_pool_attribute_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx2
+
+    original = httpx2.AsyncHTTPTransport.__init__
+
+    def init_without_backend(
+        self: httpx2.AsyncHTTPTransport, *args: object, **kwargs: object
+    ) -> None:
+        original(self, *args, **kwargs)  # type: ignore[arg-type]
+        del self._pool._network_backend  # simulates a renamed httpcore2 attribute
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "__init__", init_without_backend)
+
+    async def run() -> None:
+        async with HttpxTransport(network_backend=_HangingBackend) as transport:
+            await transport.send(prepared("http://127.0.0.1:9/"), TransportOptions(timeout_ms=3000))
+
+    with pytest.raises(RuntimeError, match="network backend"):
+        asyncio.run(run())

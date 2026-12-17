@@ -120,7 +120,7 @@ tests/
 - `SentRequest` берётся из trace-событий httpcore2 (то, что передано сетевому слою); для HTTP/2 — имена в нижнем регистре, без `host`/`transfer-encoding`. `body_preview` — первые 16 КБ.
 - `TransportOptions` (frozen dataclass): таймауты `timeout_ms` (общий, `asyncio.timeout`), `connect_timeout_ms`, `read_timeout_ms` (0 = нет), `verify_ssl`, `http_version`, `encode_url`, `max_response_size` (байты распакованного тела, 0 = нет; превышение — `TOO_LARGE`), а также поля T-013b (редиректы, CA, клиентские сертификаты, прокси, `download_to`). Секреты (passphrase, пароль прокси) — поля с `repr=False`. Пул клиентов — по `connection_key()` (таймауты и лимиты в ключ не входят).
 - Отмена: `send` поднимает `RequestCancelled` — одновременно `TransportError(kind=CANCELLED)` и `asyncio.CancelledError`, поэтому задача остаётся отменённой (`Job.cancelled`), а код, различающий ошибки по `kind`, видит `CANCELLED`.
-- Логи: логгеры `httpx2`/`httpcore2` зафиксированы на WARNING (на INFO/DEBUG они печатают URL и заголовки); сам транспорт логирует только метод и URL через `redact_url`.
+- Логи: логгеры `httpx2`, `httpcore2`, `h2`, `hpack`, `h11`, `anyio` зафиксированы на WARNING при импорте `core.http.transport` (на INFO/DEBUG они печатают URL, заголовки и значения HPACK); сам транспорт логирует только метод и URL через `redact_url`. Исключения, цитирующие значения заголовков (h11), не цепляются к `TransportError` как `__cause__`. Порт вне 1..65535 — сразу `OTHER`; таймаут (в т. ч. зависшее TLS-рукопожатие) всегда `TIMEOUT`, а не `TLS`.
 
 ## 4. Пайплайн отправки запроса
 

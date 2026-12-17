@@ -36,7 +36,14 @@ from ..errors import RequesterError, TransportError, TransportErrorKind
 from ..events.redaction import redact_url
 from ..models import PreparedRequest, ResponseData, SentRequest, Timings
 from .body import PreparedBody
-from .errors import RequestCancelled, map_exception, timeout_error, too_large_error
+from .errors import (
+    RequestCancelled,
+    is_sensitive_chain,
+    is_user_error,
+    map_exception,
+    timeout_error,
+    too_large_error,
+)
 from .options import TransportOptions
 from .protocol import ProgressCallback, TransferProgress
 from .response import (
@@ -50,12 +57,14 @@ from .response import (
 from .target import build_url, format_sent_url
 from .tls import build_ssl_context
 
-__all__ = ["HttpxTransport", "NetworkBackendFactory"]
+__all__ = ["HttpxTransport", "NetworkBackendFactory", "TransportSetupError"]
 
 logger = logging.getLogger(__name__)
 
 # httpx2 logs "HTTP Request: <method> <url>" at INFO and httpcore2 logs headers at DEBUG.
-for _name in ("httpx2", "httpcore2"):
+# hpack (via h2) logs header names and values, anyio/h11/h2 log connection internals. Pinned here,
+# in one place; app/logging_setup.py keeps its own list for the application loggers.
+for _name in ("httpx2", "httpcore2", "h2", "hpack", "h11", "anyio"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
 type NetworkBackendFactory = Callable[[], httpcore2.AsyncNetworkBackend]
@@ -64,6 +73,10 @@ _KEEPALIVE_EXPIRY = 15.0
 _PROGRESS_INTERVAL = 0.05
 _BODY_METHODS_WITH_LENGTH = frozenset({"POST", "PUT", "PATCH", "QUERY"})
 _H2_DROPPED_HEADERS = frozenset({b"host", b"transfer-encoding"})
+
+
+class TransportSetupError(RuntimeError):
+    """Broken installation or library change (not a network failure); never wrapped."""
 
 
 class _NoAuth(httpx2.Auth):
@@ -217,7 +230,12 @@ class HttpxTransport:
         )
         if self._network_backend is not None:
             # httpx2 offers no public hook for the network backend of its transport.
-            transport._pool._network_backend = self._network_backend()
+            pool = transport._pool
+            if not hasattr(pool, "_network_backend"):
+                raise TransportSetupError(
+                    "httpcore2 changed its connection pool: cannot install a network backend"
+                )
+            pool._network_backend = self._network_backend()
         client = httpx2.AsyncClient(
             transport=transport,
             trust_env=False,
@@ -256,13 +274,16 @@ class HttpxTransport:
             raise
         except asyncio.CancelledError as exc:
             raise RequestCancelled() from exc
+        except TransportSetupError:
+            raise
         except RequesterError:  # TransportError and ValidationError raised by us
             raise
         except Exception as exc:
             mapped = map_exception(exc, **where)
-            if mapped.kind is TransportErrorKind.OTHER:
+            if mapped.kind is TransportErrorKind.OTHER and not is_user_error(exc):
                 logger.warning("unexpected transport failure: %s", type(exc).__name__)
-            raise mapped from exc
+            # Exceptions that quote header values must not stay reachable from the traceback.
+            raise mapped from (None if is_sensitive_chain(exc) else exc)
 
     async def _exchange(
         self,

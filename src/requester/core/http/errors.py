@@ -19,7 +19,14 @@ import httpx2
 
 from ..errors import TransportError, TransportErrorKind
 
-__all__ = ["RequestCancelled", "map_exception", "timeout_error", "too_large_error"]
+__all__ = [
+    "RequestCancelled",
+    "is_sensitive_chain",
+    "is_user_error",
+    "map_exception",
+    "timeout_error",
+    "too_large_error",
+]
 
 _MAX_CHAIN = 24
 _DETAIL_LIMIT = 300
@@ -85,6 +92,19 @@ def _chain(exc: BaseException) -> Iterator[BaseException]:
                 queue.append(nxt)
 
 
+def _real_tls_error(chain: list[BaseException]) -> ssl.SSLError | None:
+    """The first ``ssl.SSLError`` that is a failure (not a "want read/write" retry signal)."""
+    return next(
+        (
+            e
+            for e in chain
+            if isinstance(e, ssl.SSLError)
+            and not isinstance(e, ssl.SSLWantReadError | ssl.SSLWantWriteError)
+        ),
+        None,
+    )
+
+
 def _first[E: BaseException](chain: list[BaseException], kind: type[E]) -> E | None:
     return next((e for e in chain if isinstance(e, kind)), None)
 
@@ -103,10 +123,28 @@ def _describe(chain: list[BaseException]) -> str:
     return "\n".join(lines)
 
 
+def _is_h11(exc: BaseException, name: str) -> bool:
+    """Whether ``exc`` is the h11 error ``name`` (h11 is only a transitive dependency)."""
+    return any(c.__module__.startswith("h11") and c.__name__ == name for c in type(exc).__mro__)
+
+
+def is_sensitive_chain(exc: BaseException) -> bool:
+    """Whether any exception behind ``exc`` may quote headers, URLs or bodies in its message.
+
+    Such chains must not be attached as ``__cause__`` of the error shown to the user:
+    ``traceback`` and ``logger.exception`` would print the quoted values.
+    """
+    return any(_hides_message(e) or isinstance(e, httpx2.InvalidURL) for e in _chain(exc))
+
+
+def is_user_error(exc: BaseException) -> bool:
+    """Failures caused by the input (a bad URL), not by a bug: no warning is logged for them."""
+    return isinstance(exc, httpx2.UnsupportedProtocol | httpx2.InvalidURL)
+
+
 def _hides_message(exc: BaseException) -> bool:
     """Whether ``str(exc)`` may quote request data (h11 names the offending header)."""
-    module = type(exc).__module__
-    if module.startswith("h11"):
+    if type(exc).__module__.startswith("h11"):
         return True
     return isinstance(exc, httpx2.LocalProtocolError | httpcore2.LocalProtocolError)
 
@@ -151,17 +189,7 @@ def _classify(
     kinds = TransportErrorKind
     if isinstance(exc, httpx2.ProxyError):
         return kinds.PROXY, "Could not connect through the proxy server."
-    if (cert := _first(chain, ssl.SSLCertVerificationError)) is not None:
-        reason = _verify_reason(cert)
-        return kinds.TLS, (
-            f"SSL certificate verification failed: {reason}. "
-            "Turn off SSL certificate verification in the request settings to send anyway."
-        )
-    if (tls := _first(chain, ssl.SSLError)) is not None:
-        reason = " ".join(str(tls).split())
-        return kinds.TLS, f"The TLS connection to {where} could not be established ({reason})."
-    if _first(chain, socket.gaierror) is not None:
-        return kinds.DNS, f"Could not resolve host {host!r}." if host else "Could not resolve host."
+    # Timeouts first: a stalled TLS handshake or read leaves ssl.SSLWantReadError in the chain.
     if isinstance(exc, httpx2.ConnectTimeout):
         return kinds.TIMEOUT, f"Connecting to {where} timed out."
     if isinstance(exc, httpx2.ReadTimeout):
@@ -172,18 +200,37 @@ def _classify(
         return kinds.TIMEOUT, "Timed out waiting for a free connection."
     if isinstance(exc, httpx2.TimeoutException | TimeoutError):
         return kinds.TIMEOUT, "The request timed out."
+    if (cert := _first(chain, ssl.SSLCertVerificationError)) is not None:
+        reason = _verify_reason(cert)
+        return kinds.TLS, (
+            f"SSL certificate verification failed: {reason}. "
+            "Turn off SSL certificate verification in the request settings to send anyway."
+        )
+    if (tls := _real_tls_error(chain)) is not None:
+        reason = " ".join(str(tls).split())
+        return kinds.TLS, f"The TLS connection to {where} could not be established ({reason})."
+    if _first(chain, socket.gaierror) is not None:
+        return kinds.DNS, f"Could not resolve host {host!r}." if host else "Could not resolve host."
     if _first(chain, ConnectionRefusedError) is not None:
         return kinds.CONNECT, f"Could not connect to {where}: the connection was refused."
     if _first(chain, TimeoutError) is not None:
         return kinds.TIMEOUT, f"Connecting to {where} timed out."
     if isinstance(exc, httpx2.UnsupportedProtocol):
-        return kinds.OTHER, "The URL must start with http:// or https:// and contain a host."
+        return kinds.OTHER, (
+            "Unsupported protocol: the URL must start with http:// or https:// and contain a host."
+        )
     if isinstance(exc, httpx2.InvalidURL):
         return kinds.OTHER, "The URL is not valid."
     if isinstance(exc, httpx2.DecodingError):
         return kinds.PROTOCOL, "Could not decompress the response body."
-    if isinstance(exc, httpx2.LocalProtocolError):
+    if isinstance(exc, httpx2.LocalProtocolError) or _is_h11(exc, "LocalProtocolError"):
+        if "content-length" in str(exc).lower():
+            return kinds.PROTOCOL, (
+                "The Content-Length header does not match the size of the request body."
+            )
         return kinds.PROTOCOL, "The request is not valid HTTP (check the headers and the URL)."
+    if _is_h11(exc, "RemoteProtocolError"):
+        return kinds.PROTOCOL, f"{where} sent an invalid HTTP response."
     if isinstance(exc, httpx2.ConnectError):
         reset = _first(chain, ConnectionResetError) or _first(chain, ConnectionAbortedError)
         if reset is not None:

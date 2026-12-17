@@ -50,6 +50,12 @@ def _escape_target(text: str) -> bytes:
 def build_url(url: str, *, encode_url: bool) -> httpx2.URL:
     """Return the ``httpx2.URL`` for ``url``; invalid URLs raise ``TransportError(OTHER)``."""
     result = _build_url(url.strip(), encode_url)
+    if result.port is not None and not 1 <= result.port <= 65535:
+        raise TransportError(
+            TransportErrorKind.OTHER,
+            "invalid port",
+            user_message=f"The port {result.port} is not valid (it must be 1-65535).",
+        )
     if not result.host:
         raise TransportError(
             TransportErrorKind.OTHER,
@@ -70,13 +76,13 @@ def _build_url(url: str, encode_url: bool) -> httpx2.URL:
         hostport = authority.rpartition("@")[2]
         target = _escape_target(rest if rest.startswith("/") else "/" + rest)
         return RawURL.create(f"{scheme}://{hostport}/", target)
-    except httpx2.InvalidURL as exc:
+    except httpx2.InvalidURL as exc:  # its message may quote the URL: not chained
         raise TransportError(
             TransportErrorKind.OTHER,
             "invalid URL",
             user_message="The URL is not valid.",
             details=f"{type(exc).__name__}",
-        ) from exc
+        ) from None
 
 
 def format_sent_url(scheme: str, host: str, port: int | None, target: str) -> str:
