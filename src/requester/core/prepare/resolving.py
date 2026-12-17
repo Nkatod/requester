@@ -8,9 +8,16 @@ results are accumulated: the names that stayed unresolved, the resolver warnings
 Nothing here puts a value into a log line, an exception or a ``repr``.
 """
 
-import re
+from dataclasses import replace
 
-from ..variables import ResolveWarning, VariableContext, VarRef, resolve
+from ..variables import (
+    ResolveWarning,
+    VarEntry,
+    VariableContext,
+    VarRef,
+    VarScope,
+    resolve,
+)
 
 __all__ = ["TextResolver", "is_secret_auth_key"]
 
@@ -20,13 +27,35 @@ __all__ = ["TextResolver", "is_secret_auth_key"]
 _SECRET_AUTH_KEYS = frozenset(
     {"token", "access_token", "refresh_token", "value", "code_verifier", "passphrase", "opaque"}
 )
-_DYNAMIC_REFERENCE = re.compile(r"\{\{\$[^{}]*\}\}")
 
 
 def is_secret_auth_key(key: str) -> bool:
     """Whether the auth config field ``key`` holds a secret (password, token, API key value...)."""
     lowered = key.lower()
     return lowered in _SECRET_AUTH_KEYS or "password" in lowered or "secret" in lowered
+
+
+def _pin_dynamic_secrets(ctx: VariableContext) -> VariableContext:
+    """A context in which secret variables that depend on dynamic ones hold fixed values.
+
+    A dynamic variable yields a new value on every occurrence, so the text that a secret
+    variable put into the request could not be recognised (and masked) afterwards. Such a
+    secret is resolved once and used with that value everywhere in this preparation. ``ctx``
+    itself is not modified.
+    """
+    pinned: dict[VarScope, dict[str, VarEntry]] = {}
+    for scope, table in ctx.scopes.items():
+        for name, entry in table.items():
+            if entry.secret and entry.enabled and "{{" in entry.value:
+                result = resolve(entry.value, ctx)
+                if result.dynamic:
+                    pinned.setdefault(scope, {})[name] = replace(
+                        entry, initial=result.text, current=None
+                    )
+    if not pinned:
+        return ctx
+    scopes = {s: {**t, **pinned[s]} if s in pinned else t for s, t in ctx.scopes.items()}
+    return VariableContext(scopes=scopes, dynamic=ctx.dynamic)
 
 
 class TextResolver:
@@ -36,10 +65,12 @@ class TextResolver:
     in order of first appearance (no duplicates); ``warnings`` the resolver warnings (cycle,
     depth, limit; names only); :meth:`secret_values` the values of secret variables that were
     substituted, resolved to their final text, plus everything passed to :meth:`add_secret`.
+    A secret variable whose value depends on a dynamic variable (``abc-{{$randomInt}}``) is
+    generated once and keeps that value for the whole preparation, so that it can be masked.
     """
 
     def __init__(self, ctx: VariableContext) -> None:
-        self._ctx = ctx
+        self._ctx = _pin_dynamic_secrets(ctx)
         self._unresolved: dict[str, None] = {}
         self._warnings: dict[tuple[str, str], ResolveWarning] = {}
         self._secret_refs: dict[str, VarRef] = {}
@@ -81,17 +112,12 @@ class TextResolver:
             self._extra_secrets.setdefault(value, None)
 
     def secret_values(self) -> list[str]:
-        """Values to mask: used secret variables (fully resolved) and registered secrets.
-
-        A secret whose value contains a dynamic variable (``{{$randomInt}}``) is generated anew
-        on every resolution, so its resolved text cannot be recovered; the text around the
-        generated part is still masked as far as it is stable.
-        """
+        """Values to mask: used secret variables (fully resolved) and registered secrets."""
         values: dict[str, None] = {}
         for ref in self._secret_refs.values():
             if ref.value:
                 values.setdefault(ref.value, None)
-            if "{{" in ref.value and not _DYNAMIC_REFERENCE.search(ref.value):
+            if "{{" in ref.value:
                 final = resolve(ref.value, self._ctx).text
                 if final:
                     values.setdefault(final, None)

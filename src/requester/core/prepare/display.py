@@ -106,7 +106,7 @@ def build_display(
     preview, truncated = _body_preview(prepared.body, masker)
     return DisplayRequest(
         method=prepared.method,
-        url=masker.url(prepared.url),
+        url=masker.url(masker.text(prepared.url)),  # secrets first: redact_url cuts at '@'
         headers=masker.headers(prepared.headers),
         body=preview,
         body_size=body_size,

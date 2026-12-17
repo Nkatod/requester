@@ -77,17 +77,17 @@ def test_request_noauth_ignores_collection_auth() -> None:
     assert (auth.type, label) == ("noauth", "Request 'Req'")
 
 
-def test_all_inherit_gives_noauth_labelled_with_the_outermost_level() -> None:
+def test_all_inherit_gives_noauth_without_a_source() -> None:
     request, _, chain = tree(Auth(type="inherit"), Auth(type="inherit"))
     auth, label = effective_auth(request, chain)
     assert auth.type == "noauth"
-    assert label == "Collection 'Petstore'"
+    assert label is None
 
 
-def test_empty_chain_inherit_is_noauth_from_the_request() -> None:
+def test_empty_chain_inherit_is_noauth_without_a_source() -> None:
     request = Request(id="r", name="Solo", url=Url(raw="x"))
     auth, label = effective_auth(request, [])
-    assert (auth.type, label) == ("noauth", "Request 'Solo'")
+    assert (auth.type, label) == ("noauth", None)
 
 
 def test_collection_default_is_noauth() -> None:

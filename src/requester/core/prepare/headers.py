@@ -84,6 +84,8 @@ def host_header_value(url: str) -> str | None:
     """
     parts = parse(url)
     host = to_ascii_host(parts.host)
+    if "{{" not in host:
+        host = host.lower()
     if not host:
         return None
     if parts.port and parts.port != default_port(parts.protocol):

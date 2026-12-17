@@ -22,24 +22,22 @@ def source_label(node: Collection | Folder | Request) -> str:
     return f"{kind} '{node.name}'"
 
 
-def effective_auth(request: Request, chain: AuthChain) -> tuple[Auth, str]:
+def effective_auth(request: Request, chain: AuthChain) -> tuple[Auth, str | None]:
     """Find the auth that applies to ``request`` and say where it comes from.
 
     The request is asked first, then its folders from the nearest outwards, then the collection
     (``chain`` is ordered collection-first, as :func:`auth_chain` returns it). The first level
-    whose type is not ``inherit`` wins; ``noauth`` is a real answer and stops the search. If every
-    level inherits (an empty chain, or a collection set to ``inherit``) the result is
-    ``noauth``, labelled with the outermost level that was asked. The returned :class:`Auth` is
-    the model of that level, not a copy: do not modify it.
+    whose type is not ``inherit`` wins; ``noauth`` is a real answer and stops the search. If
+    every level inherits (an empty chain, or a collection set to ``inherit``) nothing defines
+    auth: the result is ``noauth`` and the label is ``None``. The returned :class:`Auth` is the
+    model of that level, not a copy: do not modify it.
     """
-    outermost: Collection | Folder | Request = request
     if request.auth.type != "inherit":
         return request.auth, source_label(request)
     for node in reversed(chain):
-        outermost = node
         if node.auth.type != "inherit":
             return node.auth, source_label(node)
-    return Auth(type="noauth"), source_label(outermost)
+    return Auth(type="noauth"), None
 
 
 def auth_chain(collection: Collection, item_id: str) -> AuthChain | None:

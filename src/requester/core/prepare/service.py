@@ -14,13 +14,14 @@ Nothing here touches the network or reads file contents.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..errors import ValidationError
-from ..models import Auth, AuthConfig, Body, BodyPayload, PreparedRequest, Request
+from ..models import Auth, AuthConfig, AutoHeader, Body, BodyPayload, PreparedRequest, Request
 from ..models.app_settings import AppSettings
-from ..variables import VariableContext
+from ..urlkit import encode_variants
+from ..variables import MASK, VariableContext
 from .contracts import (
     AuthApplier,
     AuthApplyContext,
@@ -36,11 +37,12 @@ from .headers import (
     BODY_METHODS_WITH_LENGTH,
     build_auto_headers,
     header_names,
+    host_header_value,
     resolve_user_headers,
 )
 from .inheritance import AuthChain, effective_auth
 from .resolving import TextResolver, is_secret_auth_key
-from .url_builder import build_final_url
+from .url_builder import build_final_url, check_no_control_chars
 
 __all__ = ["NoBodyBuilder", "PrepareResult", "prepare"]
 
@@ -112,6 +114,30 @@ def _known_size(payload: BodyPayload) -> int | None:
             return None
 
 
+def _mask_derived_host(display: DisplayRequest, autos: list[AutoHeader]) -> DisplayRequest:
+    """Show the automatic ``Host`` as derived from the masked URL.
+
+    A secret typed into the URL may contain ``/``, ``?`` or ``#``; the URL then falls apart and
+    the real ``Host`` holds a piece of the secret that no masking by whole value can find.
+    """
+    real = next((a.value for a in autos if a.enabled and a.name == "Host"), None)
+    if real is None:
+        return display
+    shown = host_header_value(display.url) or MASK
+    headers = [(n, shown if n == "Host" and v == real else v) for n, v in display.headers]
+    return replace(display, headers=headers)
+
+
+def _with_url_forms(secrets: list[str]) -> list[str]:
+    """``secrets`` plus the forms in which each may appear in an encoded URL."""
+    result: dict[str, None] = {}
+    for secret in secrets:
+        result.setdefault(secret, None)
+        for form in encode_variants(secret):
+            result.setdefault(form, None)
+    return list(result)
+
+
 async def prepare(
     request: Request,
     chain: AuthChain,
@@ -141,7 +167,10 @@ async def prepare(
 
     auth, auth_label = effective_auth(request, chain)
     url = build_final_url(
-        request.url, resolver, encode_mode="auto" if request.settings.encode_url else "none"
+        request.url,
+        resolver,
+        encode_mode="auto" if request.settings.encode_url else "none",
+        warn=lambda message: warnings.append(PrepareWarning("url", message)),
     )
     headers = resolve_user_headers(request.headers, resolver)
 
@@ -185,6 +214,7 @@ async def prepare(
     cookie: str | None = None
     if cookie_provider is not None and not request.settings.disable_cookie_jar:
         cookie = cookie_provider(prepared.url)
+        check_no_control_chars(cookie or "", "cookie value")
 
     autos = build_auto_headers(
         settings=settings,
@@ -203,6 +233,7 @@ async def prepare(
     for name in resolver.unresolved:
         logger.debug("unresolved variable: %s", name)
 
-    secrets = [*resolver.secret_values(), *extra_secrets]
+    secrets = _with_url_forms([*resolver.secret_values(), *extra_secrets])
     display = build_display(prepared, secrets, body_size=size)
+    display = _mask_derived_host(display, autos)
     return PrepareResult(request=prepared, display=display, warnings=warnings)

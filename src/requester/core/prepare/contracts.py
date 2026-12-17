@@ -15,7 +15,6 @@ from typing import Literal, Protocol, runtime_checkable
 from ..models import Auth, Body, BodyPayload, PreparedRequest
 from ..models.app_settings import AppSettings
 from ..variables import VariableContext
-from .resolving import TextResolver
 
 __all__ = [
     "AuthApplier",
@@ -26,7 +25,11 @@ __all__ = [
     "CookieProvider",
     "NullAuthApplier",
     "PrepareWarning",
+    "TextResolve",
 ]
+
+type TextResolve = Callable[[str], str]
+"""``text -> text`` with every resolvable ``{{variable}}`` replaced."""
 
 type CookieProvider = Callable[[str], str | None]
 """``url -> value of the Cookie header`` (``None`` or ``""`` when there are no cookies)."""
@@ -36,12 +39,13 @@ type CookieProvider = Callable[[str], str | None]
 class PrepareWarning:
     """A problem that did not stop the preparation (shown in the console).
 
-    ``kind``: ``variable`` (cycle / depth / expansion limit while resolving), ``auth`` (reported by
-    the auth applier) or ``body`` (reported by the body builder). The text never contains
+    ``kind``: ``variable`` (cycle / depth / expansion limit while resolving), ``url`` (an unused
+    or empty path variable), ``auth`` (reported by the auth applier) or ``body`` (reported by the
+    body builder). The text never contains
     variable values.
     """
 
-    kind: Literal["variable", "auth", "body"]
+    kind: Literal["variable", "url", "auth", "body"]
     message: str
 
 
@@ -52,10 +56,10 @@ class PrepareWarning:
 class BodyBuildContext:
     """What a :class:`BodyBuilder` needs besides the body itself.
 
-    * ``resolve`` - the shared resolver (``resolve(text) -> text``): use it for **every** string
-      that comes from the model - raw text, keys and values of urlencoded/form-data rows, field
-      content types, file paths (``DATA_MODEL.md`` section 4.2); unresolved names and secrets are
-      collected by it;
+    * ``resolve`` - the shared resolver, a plain ``text -> text`` callable: use it for **every**
+      string that comes from the model - raw text, keys and values of urlencoded/form-data rows,
+      field content types, file paths (``DATA_MODEL.md`` section 4.2); unresolved names and
+      secrets are collected behind the scenes (tests may pass ``str.upper`` or ``lambda t: t``);
     * ``working_directory`` - base for relative file paths (``None``: relative to the current
       directory of the process);
     * ``allow_outside_working_dir`` - the setting "allow reading files outside the working
@@ -63,7 +67,7 @@ class BodyBuildContext:
     * ``trim_keys_values`` - the setting "trim keys and values in the request body".
     """
 
-    resolve: TextResolver
+    resolve: TextResolve
     working_directory: Path | None = None
     allow_outside_working_dir: bool = True
     trim_keys_values: bool = False
@@ -75,13 +79,16 @@ class BuiltBody:
 
     * ``payload`` - goes into ``PreparedRequest.body``; the transport wraps it in
       ``core.http.PreparedBody(payload)`` and calls ``open()`` for every attempt, so file parts
-      are referenced by path (``file_path``) and never read here;
+      are referenced by path (``file_path``) and never read here. The transport opens those paths
+      from the process's current directory, so they must be **absolute** or already resolved
+      against ``BodyBuildContext.working_directory``;
     * ``content_type`` - the value of the automatic ``Content-Type`` header for this body
       (``application/json`` for raw JSON, ``application/x-www-form-urlencoded``,
       ``multipart/form-data; boundary=...``...); ``None`` - no such header. A user-defined
       ``Content-Type`` wins over it, and the user may disable it (``disabled_auto_headers``);
-    * ``size`` - exact size of the body in bytes (including multipart framing) if the builder
-      knows it; ``None`` lets ``prepare`` compute it for ``none``/``bytes``/``file`` payloads
+    * ``size`` - exact size of the body in bytes (including multipart framing; ``core.http.body``
+      has ``multipart_part_head`` / ``multipart_chunks`` for that) if the builder knows it; ``None``
+      lets ``prepare`` compute it for ``none``/``bytes``/``file`` payloads
       and omit ``Content-Length`` for the others (the transport adds it itself);
     * ``warnings`` - texts for the console (no values).
 

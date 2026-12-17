@@ -355,7 +355,7 @@ def test_unicode_secret_is_masked(make_request: Make, run_prepare: Run) -> None:
     assert "пароль" not in everything(result)
 
 
-def test_large_input_with_many_secret_references_is_fast_enough(
+def test_many_headers_with_secret_references_are_all_masked(
     make_request: Make, run_prepare: Run
 ) -> None:
     rows = [(f"X-{i}", "{{tok}}-{{plain}}") for i in range(1000)]
