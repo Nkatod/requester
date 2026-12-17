@@ -14,7 +14,6 @@ Values of variables (secret or not) are copied to the models only; reports, log 
 and error messages mention variable keys and positions, never values.
 """
 
-import json
 import logging
 import uuid
 from typing import Final
@@ -22,9 +21,11 @@ from typing import Final
 from pydantic import JsonValue
 
 from ...errors import ImportError_
-from ...models import Environment, Globals, Variable, VariableType, new_id
+from ...models import Environment, Globals, Variable, new_id
+from .._text import replace_surrogates
 from ..registry import ImportResult
 from ..report import ImportCode, ImportReport
+from .variables import convert_variables
 
 __all__ = [
     "ENVIRONMENT_IMPORTER_ID",
@@ -39,8 +40,7 @@ ENVIRONMENT_IMPORTER_ID: Final = "postman.environment"
 GLOBALS_IMPORTER_ID: Final = "postman.globals"
 
 _SCOPE_KEY: Final = "_postman_variable_scope"
-# Postman types that mean "ordinary variable"; ``secret`` is handled separately.
-_PLAIN_TYPES: Final = frozenset({"default", "any", "string", "number", "boolean"})
+_SCOPES: Final = frozenset({"environment", "globals"})
 _CONSUMED_KEYS: Final = frozenset({"id", "name", "values"})
 _FILE_SUFFIXES: Final = (".json", ".postman_environment", ".postman_globals")
 
@@ -66,8 +66,8 @@ class PostmanEnvironmentImporter:
 
     def import_(self, data: JsonValue, *, source_name: str = "") -> ImportResult:
         """Convert an environment export. Raises ``ImportError_`` if ``data`` is not one."""
-        document = _require_variable_file(data, "environment")
         report = ImportReport(importer_id=self.id, source_name=source_name)
+        document = _require_variable_file(replace_surrogates(data, report), "environment")
 
         name = document.get("name")
         if not isinstance(name, str) or not name.strip():
@@ -83,7 +83,7 @@ class PostmanEnvironmentImporter:
                 "The environment id is not a valid UUID; a new id was generated",
             )
 
-        variables = _convert_values(document.get("values"), report)
+        variables = convert_variables(document.get("values"), report)
         extras = {k: v for k, v in document.items() if k not in _CONSUMED_KEYS}
         if raw_id is not None:
             extras["id"] = raw_id
@@ -116,9 +116,9 @@ class PostmanGlobalsImporter:
 
     def import_(self, data: JsonValue, *, source_name: str = "") -> ImportResult:
         """Convert a globals export. Raises ``ImportError_`` if ``data`` is not one."""
-        document = _require_variable_file(data, "globals")
         report = ImportReport(importer_id=self.id, source_name=source_name)
-        variables = _convert_values(document.get("values"), report)
+        document = _require_variable_file(replace_surrogates(data, report), "globals")
+        variables = convert_variables(document.get("values"), report)
         report.counts.globals = 1
         _count_variables(report, variables)
         log.info("imported Postman globals: %d variables", len(variables))
@@ -129,10 +129,14 @@ class PostmanGlobalsImporter:
 
 
 def _variable_file(data: JsonValue) -> dict[str, JsonValue] | None:
-    """``data`` if it is a JSON object with a ``values`` list and no collection keys."""
+    """``data`` if it is a JSON object without collection keys that has a ``values`` list or an
+    explicit environment / globals scope marker (then a missing or malformed ``values`` is
+    reported by ``import_`` instead of the file being "not recognized")."""
     if not isinstance(data, dict) or "info" in data or "item" in data:
         return None
-    return data if isinstance(data.get("values"), list) else None
+    if isinstance(data.get("values"), list) or data.get(_SCOPE_KEY) in _SCOPES:
+        return data
+    return None
 
 
 def _require_variable_file(data: JsonValue, what: str) -> dict[str, JsonValue]:
@@ -178,79 +182,6 @@ def _environment_id(raw: JsonValue) -> tuple[str, JsonValue | None]:
         except ValueError:
             pass
     return new_id(), raw
-
-
-def _convert_values(values: JsonValue, report: ImportReport) -> list[Variable]:
-    variables: list[Variable] = []
-    seen: set[str] = set()
-    for index, entry in enumerate(values if isinstance(values, list) else []):
-        location = f"values[{index}]"
-        if not isinstance(entry, dict):
-            report.warn(ImportCode.INVALID_ENTRY, "A variable entry is not an object", location)
-            continue
-        key = entry.get("key")
-        if not isinstance(key, str) or not key.strip():
-            report.warn(
-                ImportCode.SKIPPED_VARIABLE, "A variable without a key was skipped", location
-            )
-            continue
-        if key in seen:
-            report.warn(ImportCode.DUPLICATE_VARIABLE, "Duplicate variable key", f"key {key!r}")
-        seen.add(key)
-
-        value, converted = _value_to_str(entry.get("value"))
-        if converted:
-            report.warn(
-                ImportCode.VALUE_CONVERTED,
-                "The variable value is not a string and was converted to text",
-                f"key {key!r}",
-            )
-        var_type = _variable_type(entry.get("type"), key, report)
-        variables.append(
-            Variable(
-                key=key,
-                value=value,
-                type=var_type,
-                enabled=_is_enabled(entry),
-                description=_description(entry.get("description")),
-            )
-        )
-    return variables
-
-
-def _value_to_str(value: JsonValue) -> tuple[str, bool]:
-    """Return ``(text, was_converted)``. ``null`` becomes an empty string without a warning."""
-    if value is None:
-        return "", False
-    if isinstance(value, str):
-        return value, False
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":")), True
-
-
-def _variable_type(raw: JsonValue, key: str, report: ImportReport) -> VariableType:
-    if raw == "secret":
-        return "secret"
-    if raw is None or (isinstance(raw, str) and raw in _PLAIN_TYPES):
-        return "default"
-    report.warn(
-        ImportCode.UNKNOWN_VARIABLE_TYPE,
-        "Unknown variable type; imported as a regular variable",
-        f"key {key!r}",
-    )
-    return "default"
-
-
-def _is_enabled(entry: dict[str, JsonValue]) -> bool:
-    return entry.get("enabled") is not False and entry.get("disabled") is not True
-
-
-def _description(raw: JsonValue) -> str:
-    """Postman descriptions are a string or ``{content, type}``."""
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, dict) and isinstance(raw.get("content"), str):
-        return str(raw["content"])
-    return ""
 
 
 def _count_variables(report: ImportReport, variables: list[Variable]) -> None:
