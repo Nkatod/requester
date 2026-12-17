@@ -239,6 +239,8 @@ ExecutionResult: response: ResponseData | None, error: TransportError | None,
 - `ExecutionResult.error` — живое исключение `TransportError`: исключено из сериализации и из JSON Schema (в историю идут `kind` и сообщение); `model_copy(deep=True)` его копирует. `TestResult.__test__ = False`, чтобы pytest не принимал класс за тест.
 - Поля `unresolved_vars` и `timings`, упомянутые в диаграмме ARCHITECTURE.md §4 для `ExecutionResult`, отдельно не дублируются: неразрешённые переменные — `PreparedRequest.unresolved_variables`, тайминги — `ResponseData.timings`.
 
+- Заполнение `ResponseData` транспортом (T-013a): `http_version` — `"HTTP/1.1"` или `"HTTP/2"`; `content_type` — только тип без параметров, в нижнем регистре (`"text/html"`), `charset` — значение параметра как в ответе; `body_size` — размер после распаковки, `body_size_compressed` — размер на проводе (без chunked-обрамления), заполняется только если применена распаковка (gzip/deflate/br/zstd), иначе `None`; `headers_size` — оценка по разобранным заголовкам (статусная строка + заголовки HTTP/1.1); `Timings`: `prepare`, `request_sent`, `waiting`, `download`, `process`, `total` (`dns`/`tcp`/`tls` и `NetworkInfo` — T-013b); `cookies` транспорт не заполняет (разбор `Set-Cookie` — `core.cookies`, T-016); `redirects` пуст до T-013b.
+
 ### 2.10 Настройки приложения (`settings.json`)
 
 ```
