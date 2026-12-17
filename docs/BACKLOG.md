@@ -1197,3 +1197,9 @@
 **Зона:** `src/requester/ui/widgets/kv_table/**`, `tests/ui/widgets/test_kv_table.py`
 **Шаги:** (1) Bulk Edit: при переименовании ключа и неизменном числе строк переносить description/content_type/current_value по позиции (fallback к сопоставлению по ключу); (2) `paste_text()` и `KvModel.insert_rows` уважают read-only и `fixed_rows`; (3) доступность (UI_SPEC §9.5): tooltip/accessibleName у кнопок удаления и перетаскивания, accessibleName у таблицы, удаление строки клавишей Delete; (4) вынести магические числа (ширина Content-Type 180, радиус 3 px, иконки 12/14 px, поля редактора, зона автоскролла 24 px) в токены/именованные константы; (5) заголовок колонок выровнять с текстом ячеек (≈3 px); (6) в проект: `per-file-ignores` для N802 в `src/requester/ui/**` вместо `# ruff: noqa: N802` (правка pyproject — через менеджера).
 **Критерии приёмки:** [ ] пункты 1–5 выполнены с тестами; [ ] Escape в редакторе — поведение задокументировано в docstring.
+
+### B-002 · Импорт Postman: потери данных по ревью T-021b
+**M1 · лейн core-data · P2 · S · зависит от: T-021b**
+**Зона:** `src/requester/core/importers/**`, `tests/unit/importers/**`
+**Шаги:** (1) `originalRequest.auth` в examples сохранять в `extras["response"][i]["originalRequest"]["auth"]` или давать предупреждение; (2) замена суррогатов не должна молча схлопывать разные ключи (предупреждение/суффикс); (3) обрезать `location` в `_text.py` до 240 символов; (4) `accessToken` oauth2 — решить хранение (extras) и задокументировать; (5) `ImportCode.UNKNOWN_FIELD` — использовать или удалить.
+**Критерии приёмки:** [ ] пункты 1–3 с тестами; [ ] пункты 4–5 решены и описаны в DATA_MODEL §8.1.
