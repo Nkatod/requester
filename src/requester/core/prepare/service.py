@@ -22,6 +22,7 @@ from ..models import Auth, AuthConfig, AutoHeader, Body, BodyPayload, PreparedRe
 from ..models.app_settings import AppSettings
 from ..urlkit import encode_variants
 from ..variables import MASK, VariableContext
+from .body import StandardBodyBuilder
 from .contracts import (
     AuthApplier,
     AuthApplyContext,
@@ -179,7 +180,7 @@ async def prepare(
         built = BuiltBody(BodyPayload())
     else:
         working_directory = settings.general.working_directory
-        built = (body_builder or NoBodyBuilder()).build(
+        built = (body_builder or StandardBodyBuilder()).build(
             request.body,
             BodyBuildContext(
                 resolve=resolver,

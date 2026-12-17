@@ -201,9 +201,13 @@ def test_body_builder_is_not_called_for_mode_none(
     assert fake.calls == []
 
 
-def test_without_a_body_builder_only_mode_none_works(make_request: Make, run_prepare: Run) -> None:
+def test_default_builder_builds_bodies_and_no_body_builder_refuses(
+    make_request: Make, run_prepare: Run
+) -> None:
+    result = run_prepare(make_request(method="POST", body=Body(mode="raw", raw="x")))
+    assert result.request.body.data == b"x"
     with pytest.raises(ValidationError):
-        run_prepare(make_request(body=Body(mode="raw", raw="x")))
+        run_prepare(make_request(body=Body(mode="raw", raw="x")), body_builder=NoBodyBuilder())
     with pytest.raises(ValidationError):
         NoBodyBuilder().build(Body(mode="raw"), None)  # type: ignore[arg-type]
 
